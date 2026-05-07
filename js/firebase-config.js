@@ -37,7 +37,7 @@ const provider = new GoogleAuthProvider();
 
 // Initialize Firebase
 //const app = initializeApp(firebaseConfig);
-const analytics = getAnalytics(app);
+//const analytics = getAnalytics(app);
 
 const GOOGLE_MAPS_API_KEY = "";
 
