@@ -10,12 +10,6 @@
 <title>Včelička – Lokálne služby</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Serif+Display&display=swap" rel="stylesheet">
 
-<!-- Firebase SDK (compat - jednoduchší) -->
-<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
-
 <style>
 :root {
   --navy:   #0c1828;
@@ -565,23 +559,8 @@ select.fi option{background:var(--navy2);color:var(--white)}
 </div>
 
 <script>
-// ============================================================
-// FIREBASE INIT
-// ============================================================
-const FB_CFG = {
-  apiKey: "AIzaSyAx4BeP6a-dGTzC_t6LFuWyJFIe0CxFIsA",
-  authDomain: "vcelicka-d8a24.firebaseapp.com",
-  databaseURL: "https://vcelicka-d8a24-default-rtdb.europe-west1.firebasedatabase.app",
-  projectId: "vcelicka-d8a24",
-  storageBucket: "vcelicka-d8a24.firebasestorage.app",
-  messagingSenderId: "600519261868",
-  appId: "1:600519261868:web:b25700846ac23b543da909"
-};
-
-firebase.initializeApp(FB_CFG);
-const auth = firebase.auth();
-const db   = firebase.firestore();
-const rtdb = firebase.database();
+// Tieto premenné sa naplnia neskôr z Firebase init bloku
+let auth, db, rtdb;
 
 // ============================================================
 // STAV
@@ -681,21 +660,6 @@ const LOCAL_FIRMS = [
     rating:4.6, ratingCount:38, isLocal:true, providerId:'local_8'
   }
 ];
-
-// ============================================================
-// INIT
-// ============================================================
-auth.onAuthStateChanged(async user => {
-  if (user) {
-    S.user = user;
-    S.profile = await getProfile(user.uid);
-    if (!S.profile?.role) { hide(); goTo('role'); }
-    else { hide(); goTo('home'); initHome(); }
-  } else {
-    S.user = null; S.profile = null;
-    hide(); goTo('splash');
-  }
-});
 
 function hide(){ document.getElementById('loading').style.display='none'; }
 function show(){ document.getElementById('loading').style.display='flex'; }
@@ -1340,6 +1304,41 @@ window.toast = toast;
 if('serviceWorker' in navigator){
   navigator.serviceWorker.register('/sw.js').catch(()=>{});
 }
+</script>
+
+<!-- Firebase MUSÍ byť pred init kódom -->
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+<script>
+// Firebase init - spustí sa až keď sú SDK načítané
+const FB_CFG = {
+  apiKey: "AIzaSyAx4BeP6a-dGTzC_t6LFuWyJFIe0CxFIsA",
+  authDomain: "vcelicka-d8a24.firebaseapp.com",
+  databaseURL: "https://vcelicka-d8a24-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "vcelicka-d8a24",
+  storageBucket: "vcelicka-d8a24.firebasestorage.app",
+  messagingSenderId: "600519261868",
+  appId: "1:600519261868:web:b25700846ac23b543da909"
+};
+firebase.initializeApp(FB_CFG);
+const auth = firebase.auth();
+const db   = firebase.firestore();
+const rtdb = firebase.database();
+
+// Spusti app
+auth.onAuthStateChanged(async user => {
+  if (user) {
+    S.user = user;
+    S.profile = await getProfile(user.uid);
+    if (!S.profile?.role) { hide(); goTo('role'); }
+    else { hide(); goTo('home'); initHome(); }
+  } else {
+    S.user = null; S.profile = null;
+    hide(); goTo('splash');
+  }
+});
 </script>
 </body>
 </html>
