@@ -111,7 +111,7 @@ export async function createService(data) {
     ratingCount:  0,
     bookingCount: 0,
     active:       true,
-    createdAt:    serverTimestamp(),
+    createdAt:    Timestamp.now(),
     location:     data.location || null, // GeoPoint
   });
   return docRef.id;
