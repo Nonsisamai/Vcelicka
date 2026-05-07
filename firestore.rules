@@ -1,0 +1,48 @@
+// ============================================================
+// VČELIČKA – Firestore Security Rules
+// Skopíruj do Firebase Console → Firestore → Rules
+// ============================================================
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Používatelia - čítať môže ktokoľvek, písať len sám seba
+    match /users/{userId} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Služby - čítať môže ktokoľvek, vytvoriť/upraviť len autor
+    match /services/{serviceId} {
+      allow read: if true;
+      allow create: if request.auth != null;
+      allow update, delete: if request.auth != null
+        && request.auth.uid == resource.data.providerId;
+    }
+
+    // Rezervácie - čítať zákazník alebo poskytovateľ
+    match /bookings/{bookingId} {
+      allow read: if request.auth != null
+        && (request.auth.uid == resource.data.customerId
+         || request.auth.uid == resource.data.providerId);
+      allow create: if request.auth != null;
+      allow update: if request.auth != null
+        && (request.auth.uid == resource.data.customerId
+         || request.auth.uid == resource.data.providerId);
+    }
+
+    // Hodnotenia - čítať všetci, písať len prihlásení
+    match /reviews/{reviewId} {
+      allow read: if true;
+      allow create: if request.auth != null;
+    }
+
+    // Chat meta - len účastníci
+    match /chatMeta/{chatId} {
+      allow read, write: if request.auth != null
+        && request.auth.uid in resource.data.participants;
+      allow create: if request.auth != null;
+    }
+  }
+}
