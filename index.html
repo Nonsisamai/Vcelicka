@@ -1,239 +1,78 @@
 <!DOCTYPE html>
 <html lang="sk">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-<meta name="theme-color" content="#0c1828">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Včelička">
-<link rel="manifest" href="manifest.json">
-<title>Včelička – Lokálne služby</title>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Serif+Display&display=swap" rel="stylesheet">
-
-<style>
-:root {
-  --navy:   #0c1828;
-  --navy2:  #111f30;
-  --navy3:  #192d44;
-  --navy4:  #1e3554;
-  --gold:   #f59e0b;
-  --goldf:  #fcd34d;
-  --goldd:  #d97706;
-  --slate:  #64748b;
-  --slatel: #94a3b8;
-  --white:  #f0f6ff;
-  --card:   #162336;
-  --card2:  #1c2e47;
-  --ok:     #10b981;
-  --err:    #ef4444;
-  --r:      16px;
-  --rs:     12px;
-}
-*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{font-family:'DM Sans',sans-serif;background:var(--navy);color:var(--white);min-height:100vh;max-width:440px;margin:0 auto;overflow-x:hidden}
-.screen{display:none;min-height:100vh;flex-direction:column}
-.screen.active{display:flex;animation:fi .22s ease}
-@keyframes fi{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
-
-/* Loading */
-#loading{position:fixed;inset:0;background:rgba(12,24,40,.92);display:flex;align-items:center;justify-content:center;z-index:9999;backdrop-filter:blur(6px)}
-.spin{width:44px;height:44px;border:3px solid rgba(245,158,11,.2);border-top-color:var(--gold);border-radius:50%;animation:sp .8s linear infinite}
-@keyframes sp{to{transform:rotate(360deg)}}
-
-/* Toast */
-#toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--card2);border:1px solid rgba(255,255,255,.1);color:var(--white);padding:12px 22px;border-radius:30px;font-size:14px;font-weight:500;z-index:9999;opacity:0;transition:all .3s;white-space:nowrap;box-shadow:0 4px 20px rgba(0,0,0,.4);pointer-events:none}
-#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
-
-/* Topbar */
-.topbar{background:var(--navy2);border-bottom:1px solid rgba(255,255,255,.06);padding:14px 18px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:200}
-.tb-back{width:38px;height:38px;background:rgba(255,255,255,.07);border-radius:10px;border:1px solid rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:20px;color:var(--white);transition:.2s}
-.tb-title{font-weight:600;font-size:17px;flex:1}
-.tb-act{padding:6px 14px;background:rgba(245,158,11,.15);border:1px solid rgba(245,158,11,.3);border-radius:20px;color:var(--goldf);font-size:12px;font-weight:600;cursor:pointer;border:none;font-family:inherit}
-
-/* Bottom nav */
-.bnav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:440px;background:rgba(14,26,42,.97);border-top:1px solid rgba(255,255,255,.07);display:flex;padding:10px 0 max(12px,env(safe-area-inset-bottom));z-index:300;backdrop-filter:blur(16px)}
-.ni{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;color:var(--slate);font-size:10px;font-weight:500;transition:color .15s;padding:4px 0}
-.ni.active{color:var(--goldf)}
-.ni-icon{font-size:22px}
-.ni-dot{width:4px;height:4px;border-radius:50%;background:var(--gold);margin:0 auto;opacity:0;transition:opacity .15s}
-.ni.active .ni-dot{opacity:1}
-.pb{padding-bottom:90px}
-
-/* Buttons */
-.btn{width:100%;padding:15px;background:linear-gradient(135deg,var(--gold),var(--goldd));color:var(--navy);border:none;border-radius:var(--rs);font-family:inherit;font-size:16px;font-weight:700;cursor:pointer;transition:.2s;box-shadow:0 4px 20px rgba(245,158,11,.3)}
-.btn:hover{transform:translateY(-1px)}
-.btn:active{transform:scale(.98)}
-.btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
-.btn2{width:100%;padding:14px;background:transparent;color:var(--slatel);border:1px solid rgba(255,255,255,.12);border-radius:var(--rs);font-family:inherit;font-size:15px;font-weight:500;cursor:pointer;transition:.2s}
-.btn2:hover{border-color:rgba(255,255,255,.25);color:var(--white)}
-.btn-g{width:100%;padding:15px;background:#fff;color:#1f2937;border:none;border-radius:var(--rs);font-family:inherit;font-size:15px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:12px;transition:.2s;box-shadow:0 2px 12px rgba(0,0,0,.2)}
-.btn-g:hover{background:#f3f4f6;transform:translateY(-1px)}
-
-/* Cards */
-.card{background:var(--card);border:1px solid rgba(255,255,255,.07);border-radius:var(--r);padding:16px}
-.card-c{cursor:pointer;transition:.18s}
-.card-c:active{transform:scale(.98);background:var(--card2)}
-
-/* Form */
-.fg{display:flex;flex-direction:column;gap:6px}
-.fl{font-size:13px;font-weight:500;color:var(--slatel)}
-.fi{width:100%;background:var(--card);border:1px solid rgba(255,255,255,.1);border-radius:var(--rs);padding:13px 16px;color:var(--white);font-family:inherit;font-size:15px;outline:none;transition:border-color .2s}
-.fi:focus{border-color:var(--gold)}
-.fi::placeholder{color:var(--slate)}
-textarea.fi{resize:none;line-height:1.5}
-select.fi{-webkit-appearance:none;appearance:none;cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center}
-select.fi option{background:var(--navy2);color:var(--white)}
-
-/* Section */
-.sec{padding:20px 18px 0}
-.sec-t{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--slate);margin-bottom:12px}
-.divider{height:1px;background:rgba(255,255,255,.06);margin:10px 0}
-
-/* Badges */
-.badge-ok{background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.25);color:#6ee7b7;border-radius:20px;padding:4px 10px;font-size:11px;font-weight:600}
-.badge-gold{background:rgba(245,158,11,.15);border:1px solid rgba(245,158,11,.3);color:var(--goldf);border-radius:20px;padding:4px 12px;font-size:12px;font-weight:600}
-.badge-err{background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.25);color:#fca5a5;border-radius:20px;padding:4px 10px;font-size:11px;font-weight:600}
-.chip{display:inline-flex;align-items:center;background:rgba(37,99,235,.12);border:1px solid rgba(37,99,235,.25);color:#93c5fd;border-radius:20px;padding:3px 10px;font-size:11px;font-weight:500}
-
-/* Fixed bottom */
-.fbot{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:440px;background:rgba(14,26,42,.97);border-top:1px solid rgba(255,255,255,.07);padding:16px 18px max(16px,env(safe-area-inset-bottom));z-index:200;backdrop-filter:blur(12px)}
-
-/* ===== SPLASH ===== */
-#splash{background:linear-gradient(160deg,#0c1828,#111f30 50%,#162d44);align-items:center;justify-content:center;text-align:center;padding:48px 28px}
-.s-hex{width:96px;height:96px;background:linear-gradient(135deg,var(--gold),var(--goldf));border-radius:28px;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;font-size:52px;box-shadow:0 8px 40px rgba(245,158,11,.4);animation:pulse 2.5s ease-in-out infinite}
-@keyframes pulse{0%,100%{box-shadow:0 8px 40px rgba(245,158,11,.4)}50%{box-shadow:0 8px 60px rgba(245,158,11,.65)}}
-.s-name{font-family:'DM Serif Display',serif;font-size:42px;letter-spacing:-1px}
-.s-sub{color:var(--slatel);font-size:14px;margin-top:4px;font-weight:300}
-.s-tag{color:var(--slatel);font-size:15px;line-height:1.7;margin:24px 0 40px;max-width:300px}
-.s-tag strong{color:var(--goldf)}
-
-/* ===== ROLE ===== */
-#role{padding:40px 24px;align-items:center;justify-content:center;background:linear-gradient(160deg,#0c1828,#111f30)}
-.rc{background:var(--card);border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:22px 20px;display:flex;align-items:center;gap:16px;cursor:pointer;transition:all .2s;width:100%;margin-bottom:14px}
-.rc:hover{border-color:var(--gold);background:var(--navy4);transform:translateY(-2px)}
-.rc:active{transform:scale(.98)}
-
-/* ===== HOME ===== */
-.hdr{background:linear-gradient(160deg,var(--navy2),var(--navy3));padding:20px 18px 22px;border-bottom:1px solid rgba(255,255,255,.05)}
-.search-b{margin:14px 18px 0;background:var(--card);border:1px solid rgba(255,255,255,.08);border-radius:var(--rs);padding:13px 16px;display:flex;align-items:center;gap:10px;color:var(--slate);font-size:14px;cursor:pointer}
-.cats-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.cat-c{background:var(--card);border:1px solid rgba(255,255,255,.06);border-radius:var(--r);padding:18px 14px;cursor:pointer;transition:.18s}
-.cat-c:active{transform:scale(.97)}
-.cat-icon{font-size:30px;margin-bottom:10px;display:block}
-.cat-name{font-weight:600;font-size:14px}
-.cat-cnt{color:var(--slatel);font-size:12px;margin-top:3px}
-.job-c{background:var(--card);border:1px solid rgba(255,255,255,.06);border-radius:14px;padding:14px;display:flex;align-items:center;gap:12px;cursor:pointer;transition:.18s;margin-bottom:10px}
-.job-c:active{transform:scale(.98);background:var(--card2)}
-.job-ico{width:50px;height:50px;background:rgba(37,99,235,.12);border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0}
-.job-t{font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.job-m{color:var(--slatel);font-size:12px;margin-top:2px}
-.job-p{font-weight:700;font-size:15px;color:var(--goldf);white-space:nowrap}
-
-/* ===== DETAIL ===== */
-.sd-hero{background:linear-gradient(160deg,var(--navy3),var(--navy2));padding:28px 18px 24px;text-align:center;border-bottom:1px solid rgba(255,255,255,.06)}
-.sd-ico{width:76px;height:76px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.25);border-radius:22px;display:flex;align-items:center;justify-content:center;font-size:38px;margin:0 auto 14px}
-.info-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.info-t{background:var(--card);border:1px solid rgba(255,255,255,.06);border-radius:14px;padding:14px;text-align:center}
-.info-v{font-size:18px;font-weight:700;color:var(--goldf)}
-.info-l{color:var(--slatel);font-size:12px;margin-top:4px}
-.dep-box{background:rgba(245,158,11,.07);border:1px solid rgba(245,158,11,.2);border-radius:14px;padding:18px}
-.prov-row{background:var(--card);border:1px solid rgba(255,255,255,.06);border-radius:14px;padding:14px 16px;display:flex;align-items:center;gap:14px}
-.av{border-radius:50%;background:linear-gradient(135deg,#2563eb,#1d4ed8);display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden}
-
-/* ===== BOOKING ===== */
-.steps{display:flex;align-items:center;justify-content:center}
-.sdot{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;background:var(--card);color:var(--slate);border:2px solid rgba(255,255,255,.1);transition:all .25s}
-.sdot.active{background:var(--gold);color:var(--navy);border-color:var(--gold)}
-.sdot.done{background:var(--ok);color:#fff;border-color:var(--ok)}
-.sline{flex:1;height:2px;background:rgba(255,255,255,.08);max-width:48px}
-.bstep{display:none;flex-direction:column;gap:16px}
-.bstep.active{display:flex;animation:fi .2s ease}
-.tslots{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
-.ts{background:var(--card);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:12px 8px;text-align:center;cursor:pointer;font-size:13px;font-weight:500;transition:.15s}
-.ts.sel{background:rgba(245,158,11,.15);border-color:var(--gold);color:var(--goldf)}
-.pm{background:var(--card);border:1.5px solid rgba(255,255,255,.08);border-radius:12px;padding:14px 16px;display:flex;align-items:center;gap:12px;cursor:pointer;transition:.15s;margin-bottom:10px}
-.pm.sel{border-color:var(--gold);background:rgba(245,158,11,.07)}
-.pr{width:20px;height:20px;border-radius:50%;border:2px solid rgba(255,255,255,.2);margin-left:auto;transition:.15s}
-.pm.sel .pr{border-color:var(--gold);background:var(--gold)}
-
-/* ===== CHAT ===== */
-#chat{flex-direction:column;height:100vh}
-.chat-area{flex:1;overflow-y:auto;padding:16px 14px;display:flex;flex-direction:column;gap:10px}
-.msg-row{display:flex;align-items:flex-end;gap:8px}
-.msg-mine{flex-direction:row-reverse}
-.msg-av{width:30px;height:30px;border-radius:50%;background:var(--navy4);display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;overflow:hidden}
-.bub{max-width:72%;padding:10px 14px;border-radius:18px;font-size:14px;line-height:1.5}
-.bub-m{background:var(--navy4);border-bottom-right-radius:4px}
-.bub-t{background:var(--navy3);border-bottom-left-radius:4px}
-.msg-time{color:var(--slate);font-size:10px;margin-top:4px}
-.chat-bar{display:flex;align-items:center;gap:10px;padding:12px 14px;padding-bottom:max(14px,env(safe-area-inset-bottom));background:#0e1a2a;border-top:1px solid rgba(255,255,255,.06)}
-.chat-f{flex:1;background:var(--card);border:1px solid rgba(255,255,255,.08);border-radius:24px;padding:10px 16px;color:var(--white);font-family:inherit;font-size:14px;outline:none;resize:none;max-height:100px}
-.chat-f:focus{border-color:var(--gold)}
-.send-b{width:42px;height:42px;background:linear-gradient(135deg,var(--gold),var(--goldd));border:none;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;font-size:18px;transition:.18s;box-shadow:0 2px 12px rgba(245,158,11,.35)}
-.send-b:active{transform:scale(.93)}
-
-/* ===== STATS ===== */
-.stats-g{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.stat-t{background:var(--card);border:1px solid rgba(255,255,255,.06);border-radius:14px;padding:16px}
-.stat-v{font-size:26px;font-weight:700;color:var(--goldf)}
-.stat-l{color:var(--slatel);font-size:12px;margin-top:4px}
-
-/* ===== RATING ===== */
-.stars-r{display:flex;gap:6px;justify-content:center}
-.star-b{font-size:32px;cursor:pointer;transition:transform .15s;background:none;border:none;color:var(--slatel);line-height:1}
-.star-b.active{color:var(--gold)}
-.star-b:hover{transform:scale(1.2)}
-
-/* Profile */
-.prof-hdr{background:linear-gradient(160deg,var(--navy2),var(--navy3));padding:32px 18px 24px;text-align:center;border-bottom:1px solid rgba(255,255,255,.05)}
-.prof-av{width:80px;height:80px;border-radius:50%;background:linear-gradient(135deg,#2563eb,#1d4ed8);display:flex;align-items:center;justify-content:center;font-size:36px;margin:0 auto 14px;border:3px solid rgba(245,158,11,.3);overflow:hidden}
-
-/* Utility */
-.flex{display:flex}.fc{flex-direction:column}.ac{align-items:center}.jb{justify-content:space-between}
-.gap8{gap:8px}.gap10{gap:10px}.gap12{gap:12px}.gap16{gap:16px}
-.mt8{margin-top:8px}.mt12{margin-top:12px}.mt16{margin-top:16px}
-.tc{text-align:center}.ts-l{color:var(--slatel)}.tg{color:var(--goldf)}.tok{color:#6ee7b7}.terr{color:#fca5a5}
-.sm{font-size:13px}.xs{font-size:11px}.b{font-weight:700}.sb{font-weight:600}
-.trunc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0c1828">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Včelička">
+  <meta name="description" content="Lokálne brigády a služby na Slovensku">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="css/style.css">
+  <title>Včelička – Lokálne služby</title>
 </head>
 <body>
 
-<div id="loading"><div class="spin"></div></div>
+<!-- LOADING -->
+<div id="loading" style="position:fixed;inset:0;background:#0c1828;display:flex;align-items:center;justify-content:center;z-index:9999;flex-direction:column;gap:16px">
+  <div class="spin"></div>
+  <div id="loading-text" class="loading-text">Načítavam…</div>
+</div>
+
+<!-- TOAST -->
 <div id="toast"></div>
 
 <!-- ========== SPLASH ========== -->
-<div class="screen active" id="splash">
-  <div style="margin-bottom:40px">
-    <div class="s-hex">🐝</div>
-    <div class="s-name">Včelička</div>
-    <div class="s-sub">Lokálne brigády &amp; služby · SK</div>
+<div class="screen" id="splash">
+  <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;text-align:center;padding:48px 28px;background:linear-gradient(160deg,#0c1828,#111f30 50%,#162d44)">
+    <div style="margin-bottom:40px">
+      <div class="s-hex">🐝</div>
+      <div class="serif" style="font-size:42px;letter-spacing:-1px">Včelička</div>
+      <div class="ts sm" style="margin-top:4px;font-weight:300">Lokálne brigády &amp; služby · SK</div>
+    </div>
+    <p class="ts" style="font-size:15px;line-height:1.7;margin-bottom:40px;max-width:300px">
+      Nájdi niekoho kto ti pomôže —<br>alebo <strong style="color:var(--goldf)">zarábaj ponúkaním svojich zručností</strong>
+    </p>
+    <button class="btn-google" onclick="loginGoogle()">
+      <svg width="20" height="20" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+      Prihlásiť sa cez Google
+    </button>
   </div>
-  <p class="s-tag">Nájdi niekoho kto ti pomôže —<br>alebo <strong>zarábaj ponúkaním svojich zručností</strong></p>
-  <button class="btn-g" onclick="loginGoogle()">
-    <svg width="20" height="20" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
-    Prihlásiť sa cez Google
-  </button>
 </div>
 
 <!-- ========== ROLA ========== -->
-<div class="screen" id="role" style="padding:40px 24px">
-  <div style="text-align:center;margin-bottom:32px">
-    <div style="font-size:48px;margin-bottom:12px">🐝</div>
-    <div style="font-family:'DM Serif Display',serif;font-size:26px">Ako budeš Včeličku využívať?</div>
-    <div class="ts-l sm mt8">Môžeš byť zákazník aj poskytovateľ</div>
+<div class="screen" id="role" style="background:linear-gradient(160deg,#0c1828,#111f30)">
+  <div style="display:flex;flex-direction:column;justify-content:center;flex:1;padding:40px 24px">
+    <div class="tc" style="margin-bottom:32px">
+      <div style="font-size:48px;margin-bottom:12px">🐝</div>
+      <div class="serif" style="font-size:26px">Ako budeš Včeličku využívať?</div>
+      <div class="ts sm mt8">Môžeš byť zákazník aj poskytovateľ</div>
+    </div>
+    <div class="rc" onclick="setRole('customer')">
+      <span style="font-size:32px">🔍</span>
+      <div style="flex:1;text-align:left"><div class="sb" style="font-size:17px">Hľadám pomoc</div><div class="ts sm mt8">Potrebujem brigádnika alebo firmu</div></div>
+      <span class="ts" style="font-size:22px">›</span>
+    </div>
+    <div class="rc" onclick="setRole('provider')">
+      <span style="font-size:32px">🔨</span>
+      <div style="flex:1;text-align:left"><div class="sb" style="font-size:17px">Ponúkam služby</div><div class="ts sm mt8">Chcem zarábať alebo ponúkať brigády</div></div>
+      <span class="ts" style="font-size:22px">›</span>
+    </div>
+    <div class="rc" onclick="setRole('both')">
+      <span style="font-size:32px">🤝</span>
+      <div style="flex:1;text-align:left"><div class="sb" style="font-size:17px">Oboje</div><div class="ts sm mt8">Raz hľadám, raz ponúkam</div></div>
+      <span class="ts" style="font-size:22px">›</span>
+    </div>
   </div>
-  <div class="rc" onclick="setRole('customer')"><span style="font-size:32px">🔍</span><div style="flex:1;text-align:left"><div class="sb" style="font-size:17px">Hľadám pomoc</div><div class="ts-l sm mt8">Potrebujem brigádnika alebo firmu</div></div><span style="color:var(--slate);font-size:22px">›</span></div>
-  <div class="rc" onclick="setRole('provider')"><span style="font-size:32px">🔨</span><div style="flex:1;text-align:left"><div class="sb" style="font-size:17px">Ponúkam služby</div><div class="ts-l sm mt8">Chcem zarábať alebo ponúkať brigády</div></div><span style="color:var(--slate);font-size:22px">›</span></div>
-  <div class="rc" onclick="setRole('both')"><span style="font-size:32px">🤝</span><div style="flex:1;text-align:left"><div class="sb" style="font-size:17px">Oboje</div><div class="ts-l sm mt8">Raz hľadám, raz ponúkam</div></div><span style="color:var(--slate);font-size:22px">›</span></div>
 </div>
 
 <!-- ========== HOME ========== -->
 <div class="screen" id="home">
   <div class="hdr">
-    <div class="ts-l sm" id="h-greet">Dobré ráno 👋</div>
-    <div style="font-family:'DM Serif Display',serif;font-size:28px;margin-top:2px" id="h-name">…</div>
-    <div style="color:var(--slatel);font-size:13px;margin-top:6px">📍 <span id="h-city">Žilina</span></div>
+    <div class="ts sm" id="h-greet">Dobré ráno 👋</div>
+    <div class="serif" style="font-size:28px;margin-top:2px" id="h-name">…</div>
+    <div class="ts" style="font-size:13px;margin-top:6px">📍 <span id="h-city">Žilina</span></div>
   </div>
   <div class="search-b" onclick="goTo('browse')">🔎 &nbsp;Hľadať službu alebo brigádu…</div>
   <div class="sec" style="margin-top:20px">
@@ -242,73 +81,72 @@ select.fi option{background:var(--navy2);color:var(--white)}
   </div>
   <div class="sec pb" style="margin-top:24px;padding-bottom:100px">
     <div class="sec-t">Ponuky v okolí</div>
-    <div id="home-jobs"><div class="tc ts-l" style="padding:32px 0"><div class="spin" style="margin:0 auto 12px"></div>Načítavam…</div></div>
+    <div id="home-jobs"></div>
   </div>
-  <div class="bnav" id="bnav-home">
+  <nav class="bnav">
     <div class="ni active" onclick="goTo('home')"><span class="ni-icon">🏠</span><span>Domov</span><div class="ni-dot"></div></div>
     <div class="ni" onclick="goTo('browse')"><span class="ni-icon">🔍</span><span>Hľadať</span><div class="ni-dot"></div></div>
-    <div class="ni" onclick="goTo('chats')"><span class="ni-icon">💬</span><span>Správy</span><div class="ni-dot"></div></div>
+    <div class="ni" onclick="goTo('chats-list')"><span class="ni-icon">💬</span><span>Správy</span><div class="ni-dot"></div></div>
     <div class="ni" onclick="goTo('profile');loadProfile()"><span class="ni-icon">👤</span><span>Profil</span><div class="ni-dot"></div></div>
-  </div>
+  </nav>
 </div>
 
-<!-- ========== BROWSE / HĽADANIE ========== -->
+<!-- ========== BROWSE ========== -->
 <div class="screen" id="browse">
   <div class="topbar">
     <button class="tb-back" onclick="goTo('home')">‹</button>
     <div class="tb-title">🔍 Hľadať</div>
   </div>
-  <div style="padding:14px 18px">
+  <div style="padding:14px 18px 8px">
     <input class="fi" id="search-input" placeholder="Napr. krajčírka, kopanie, upratovanie…" oninput="filterJobs()">
   </div>
-  <div style="display:flex;gap:8px;overflow-x:auto;padding:0 18px 14px;scrollbar-width:none">
-    <div class="fpill active" onclick="filterCat(this,'')">Všetky</div>
-    <div class="fpill" onclick="filterCat(this,'sewing')">🧵 Krajčírstvo</div>
-    <div class="fpill" onclick="filterCat(this,'cleaning')">🧹 Upratovanie</div>
-    <div class="fpill" onclick="filterCat(this,'digging')">⛏️ Výkopy</div>
-    <div class="fpill" onclick="filterCat(this,'garden')">🌿 Záhrada</div>
-    <div class="fpill" onclick="filterCat(this,'repair')">🔧 Opravár</div>
-    <div class="fpill" onclick="filterCat(this,'delivery')">🚗 Donáška</div>
-    <div class="fpill" onclick="filterCat(this,'painting')">🎨 Maliar</div>
-    <div class="fpill" onclick="filterCat(this,'moving')">📦 Sťahovanie</div>
+  <div class="fpills">
+    <div class="fpill active" data-cat="" onclick="filterCat(this,'')">Všetky</div>
+    <div class="fpill" data-cat="sewing"   onclick="filterCat(this,'sewing')">🧵 Krajčírstvo</div>
+    <div class="fpill" data-cat="cleaning" onclick="filterCat(this,'cleaning')">🧹 Upratovanie</div>
+    <div class="fpill" data-cat="digging"  onclick="filterCat(this,'digging')">⛏️ Výkopy</div>
+    <div class="fpill" data-cat="garden"   onclick="filterCat(this,'garden')">🌿 Záhrada</div>
+    <div class="fpill" data-cat="repair"   onclick="filterCat(this,'repair')">🔧 Opravár</div>
+    <div class="fpill" data-cat="delivery" onclick="filterCat(this,'delivery')">🚗 Donáška</div>
+    <div class="fpill" data-cat="painting" onclick="filterCat(this,'painting')">🎨 Maliar</div>
+    <div class="fpill" data-cat="moving"   onclick="filterCat(this,'moving')">📦 Sťahovanie</div>
   </div>
-  <style>.fpill{padding:7px 14px;background:var(--card);border:1px solid rgba(255,255,255,.08);border-radius:20px;font-size:12px;font-weight:500;white-space:nowrap;cursor:pointer;transition:.15s;flex-shrink:0}.fpill.active{background:rgba(245,158,11,.15);border-color:var(--gold);color:var(--goldf)}</style>
   <div style="overflow-y:auto;padding:0 18px 100px" id="browse-jobs"></div>
-  <div class="bnav">
+  <nav class="bnav">
     <div class="ni" onclick="goTo('home')"><span class="ni-icon">🏠</span><span>Domov</span><div class="ni-dot"></div></div>
     <div class="ni active"><span class="ni-icon">🔍</span><span>Hľadať</span><div class="ni-dot"></div></div>
-    <div class="ni" onclick="goTo('chats')"><span class="ni-icon">💬</span><span>Správy</span><div class="ni-dot"></div></div>
+    <div class="ni" onclick="goTo('chats-list')"><span class="ni-icon">💬</span><span>Správy</span><div class="ni-dot"></div></div>
     <div class="ni" onclick="goTo('profile');loadProfile()"><span class="ni-icon">👤</span><span>Profil</span><div class="ni-dot"></div></div>
-  </div>
+  </nav>
 </div>
 
 <!-- ========== SERVICE DETAIL ========== -->
 <div class="screen" id="sdetail">
   <div class="topbar">
     <button class="tb-back" onclick="goTo('browse')">‹</button>
-    <div class="tb-title">Detail</div>
+    <div class="tb-title">Detail ponuky</div>
   </div>
   <div style="overflow-y:auto;padding-bottom:100px">
     <div class="sd-hero">
       <div class="sd-ico"><span id="d-icon">📋</span></div>
-      <div style="font-family:'DM Serif Display',serif;font-size:26px" id="d-title">…</div>
-      <div class="ts-l sm mt8" id="d-sub"></div>
+      <div class="serif" style="font-size:26px" id="d-title">…</div>
+      <div class="ts sm mt8" id="d-sub"></div>
     </div>
     <div class="sec mt16">
       <div class="prov-row">
         <div class="av" style="width:52px;height:52px;font-size:22px" id="d-av">👤</div>
         <div style="flex:1;min-width:0">
           <div class="sb" id="d-prov">…</div>
-          <div class="ts-l sm mt8" id="d-rating"></div>
-          <div style="margin-top:6px" id="d-source-badge"></div>
+          <div class="ts sm mt8" id="d-rating"></div>
+          <div style="margin-top:8px" id="d-source"></div>
         </div>
-        <button class="tb-act" id="d-chat-btn" onclick="openChatFromDetail()">💬 Chat</button>
+        <button class="tb-action" id="d-chat-btn" onclick="openChatFromDetail()" style="display:none">💬 Chat</button>
       </div>
     </div>
     <div class="sec mt16">
       <div class="info-grid">
         <div class="info-t"><div class="info-v" id="d-price">—</div><div class="info-l">Cena</div></div>
-        <div class="info-t"><div class="info-v" id="d-dur">—</div><div class="info-l">Čas</div></div>
+        <div class="info-t"><div class="info-v" id="d-dur">—</div><div class="info-l">Čas realizácie</div></div>
         <div class="info-t"><div class="info-v" id="d-dep">—</div><div class="info-l">Záloha</div></div>
         <div class="info-t"><div class="info-v" id="d-city-v">Žilina</div><div class="info-l">Mesto</div></div>
       </div>
@@ -316,88 +154,99 @@ select.fi option{background:var(--navy2);color:var(--white)}
     <div class="sec mt16" id="d-dep-box" style="display:none">
       <div class="dep-box">
         <div class="sb" style="margin-bottom:6px">🔒 Zabezpeka rezervácie</div>
-        <div class="ts-l sm">Záloha <strong id="d-dep-amt"></strong> sa vráti automaticky po dokončení práce a hodnotení.</div>
+        <div class="ts sm">Záloha <strong id="d-dep-amt"></strong> sa vráti automaticky po dokončení práce a hodnotení.</div>
       </div>
     </div>
     <div class="sec mt16">
       <div class="sec-t">O ponuke</div>
-      <p class="ts-l" style="font-size:14px;line-height:1.7" id="d-desc"></p>
+      <p class="ts" style="font-size:14px;line-height:1.7" id="d-desc"></p>
     </div>
     <div class="sec mt16" id="d-contact-sec" style="display:none">
       <div class="sec-t">Kontakt</div>
-      <div class="card">
-        <div class="sm" id="d-contact"></div>
-      </div>
+      <div class="card"><div id="d-contact" style="font-size:14px;line-height:1.8"></div></div>
     </div>
     <div class="sec mt16" style="padding-bottom:24px">
-      <div class="sec-t">Hodnotenia</div>
-      <div id="d-reviews"><div class="ts-l sm">Zatiaľ žiadne hodnotenia.</div></div>
+      <div class="sec-t">Hodnotenia zákazníkov</div>
+      <div id="d-reviews"><div class="ts sm">Zatiaľ žiadne hodnotenia.</div></div>
     </div>
   </div>
-  <div class="fbot flex gap10">
-    <button class="btn2" id="d-chat-bot" style="width:auto;padding:14px 18px" onclick="openChatFromDetail()">💬</button>
-    <button class="btn" id="d-book-btn" onclick="startBooking()">Rezervovať termín</button>
+  <div class="fbot flex g10">
+    <button class="btn2" id="d-chat-bot" onclick="openChatFromDetail()" style="width:auto;padding:14px 18px;display:none">💬</button>
+    <button class="btn" id="d-book-btn">Rezervovať termín</button>
   </div>
 </div>
 
 <!-- ========== BOOKING ========== -->
 <div class="screen" id="booking">
-  <div class="topbar"><button class="tb-back" onclick="goTo('sdetail')">‹</button><div class="tb-title">Rezervácia</div></div>
+  <div class="topbar">
+    <button class="tb-back" onclick="goTo('sdetail')">‹</button>
+    <div class="tb-title">Rezervácia</div>
+  </div>
   <div style="padding:20px 18px;overflow-y:auto;flex:1;padding-bottom:24px">
     <div class="steps" style="margin-bottom:8px">
       <div class="sdot active" id="s1">1</div><div class="sline"></div>
       <div class="sdot" id="s2">2</div><div class="sline"></div>
       <div class="sdot" id="s3">3</div>
     </div>
-    <div class="tc ts-l sm" style="margin-bottom:24px" id="s-label">Termín a popis</div>
+    <div class="tc ts sm" style="margin-bottom:24px" id="s-label">Termín a popis</div>
 
+    <!-- Step 1 -->
     <div class="bstep active" id="bs1">
       <div class="fg"><label class="fl">Dátum</label><input class="fi" type="date" id="b-date"></div>
       <div class="fg">
         <label class="fl">Čas</label>
         <div class="tslots">
-          <div class="ts" onclick="selSlot(this)">08:00</div><div class="ts" onclick="selSlot(this)">09:00</div>
-          <div class="ts" onclick="selSlot(this)">10:00</div><div class="ts" onclick="selSlot(this)">12:00</div>
-          <div class="ts" onclick="selSlot(this)">14:00</div><div class="ts" onclick="selSlot(this)">16:00</div>
+          <div class="ts" onclick="selSlot(this)">08:00</div>
+          <div class="ts" onclick="selSlot(this)">09:00</div>
+          <div class="ts" onclick="selSlot(this)">10:00</div>
+          <div class="ts" onclick="selSlot(this)">12:00</div>
+          <div class="ts" onclick="selSlot(this)">14:00</div>
+          <div class="ts" onclick="selSlot(this)">16:00</div>
         </div>
       </div>
       <div class="fg"><label class="fl">Popis požiadavky</label><textarea class="fi" rows="3" id="b-desc" placeholder="Popiš čo presne potrebuješ…"></textarea></div>
       <button class="btn" onclick="nextStep(2)">Pokračovať →</button>
     </div>
 
+    <!-- Step 2 -->
     <div class="bstep" id="bs2">
       <div id="bs2-dep" class="dep-box">
         <div class="sb" style="margin-bottom:8px">🔒 Zabezpeka rezervácie</div>
-        <div class="ts-l sm" style="line-height:1.6">Záloha sa ti <strong>automaticky vráti</strong> po dokončení práce.</div>
+        <div class="ts sm" style="line-height:1.6">Záloha sa ti <strong>automaticky vráti</strong> po dokončení práce.</div>
         <div style="margin-top:14px;display:flex;flex-direction:column;gap:8px">
-          <div class="flex jb sm"><span class="ts-l">Záloha</span><span id="b-dep-v">0€</span></div>
-          <div class="flex jb sm"><span class="ts-l">Poplatok platformy</span><span>1€</span></div>
+          <div class="flex jb sm"><span class="ts">Záloha</span><span id="b-dep-v">0€</span></div>
+          <div class="flex jb sm"><span class="ts">Poplatok platformy</span><span>1€</span></div>
           <div class="divider"></div>
           <div class="flex jb sb"><span>Celkom teraz</span><span id="b-tot-v">1€</span></div>
         </div>
       </div>
       <div id="bs2-nodep" style="background:rgba(16,185,129,.07);border:1px solid rgba(16,185,129,.2);border-radius:14px;padding:16px;display:none">
         <div class="sb tok">✅ Bez zálohy</div>
-        <div class="ts-l sm mt8">Táto služba nevyžaduje zálohu. Platíš len 1€ poplatok.</div>
+        <div class="ts sm mt8">Táto služba nevyžaduje zálohu. Platíš len 1€ poplatok platformy.</div>
+      </div>
+      <div style="background:rgba(16,185,129,.06);border:1px solid rgba(16,185,129,.18);border-radius:12px;padding:14px">
+        <div class="sm tok" style="line-height:1.6">✅ Záloha sa vráti automaticky po potvrdení dokončenia firmou a tvojom hodnotení.</div>
       </div>
       <button class="btn" onclick="nextStep(3)">Súhlasím →</button>
       <button class="btn2" onclick="nextStep(1)">‹ Späť</button>
     </div>
 
+    <!-- Step 3 -->
     <div class="bstep" id="bs3">
-      <div class="fg"><label class="fl">Spôsob platby</label>
-        <div class="pm sel" data-m="card" onclick="selPay(this)"><span style="font-size:22px">💳</span><div><div class="sb sm">Karta</div><div class="ts-l xs">Visa, Mastercard</div></div><div class="pr"></div></div>
-        <div class="pm" data-m="bank" onclick="selPay(this)"><span style="font-size:22px">🏦</span><div><div class="sb sm">Bankový prevod</div><div class="ts-l xs">SEPA / IBAN</div></div><div class="pr"></div></div>
-        <div class="pm" data-m="gpay" onclick="selPay(this)"><span style="font-size:22px">📱</span><div><div class="sb sm">Apple / Google Pay</div><div class="ts-l xs">Rýchla platba</div></div><div class="pr"></div></div>
+      <div class="fg">
+        <label class="fl">Spôsob platby</label>
+        <div class="pm sel" data-m="card" onclick="selPay(this)"><span style="font-size:22px">💳</span><div><div class="sb sm">Karta</div><div class="ts xs">Visa, Mastercard</div></div><div class="pr"></div></div>
+        <div class="pm" data-m="bank" onclick="selPay(this)"><span style="font-size:22px">🏦</span><div><div class="sb sm">Bankový prevod</div><div class="ts xs">SEPA / IBAN</div></div><div class="pr"></div></div>
+        <div class="pm" data-m="gpay" onclick="selPay(this)"><span style="font-size:22px">📱</span><div><div class="sb sm">Apple / Google Pay</div><div class="ts xs">Rýchla platba</div></div><div class="pr"></div></div>
       </div>
       <div class="dep-box">
-        <div class="sec-t" style="margin-bottom:10px">Zhrnutie</div>
-        <div class="flex jb sm"><span class="ts-l">Záloha</span><span id="p-dep">0€</span></div>
-        <div class="flex jb sm mt8"><span class="ts-l">Poplatok</span><span>1€</span></div>
+        <div class="sec-t" style="margin-bottom:10px">Zhrnutie platby</div>
+        <div class="flex jb sm"><span class="ts">Záloha</span><span id="p-dep">0€</span></div>
+        <div class="flex jb sm mt8"><span class="ts">Poplatok</span><span>1€</span></div>
         <div class="divider"></div>
         <div class="flex jb sb"><span>Celkom</span><span class="tg" id="p-tot">1€</span></div>
       </div>
-      <button class="btn" onclick="confirmBooking()">💳 Zaplatiť a rezervovať</button>
+      <button class="btn" id="confirm-book-btn" onclick="confirmBooking()">💳 Zaplatiť a rezervovať</button>
       <button class="btn2" onclick="nextStep(2)">‹ Späť</button>
     </div>
   </div>
@@ -406,35 +255,38 @@ select.fi option{background:var(--navy2);color:var(--white)}
 <!-- ========== BOOKING SUCCESS ========== -->
 <div class="screen" id="bsuccess" style="align-items:center;justify-content:center;text-align:center;padding:40px 24px">
   <div style="width:88px;height:88px;background:linear-gradient(135deg,#10b981,#059669);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:44px;margin:0 auto 24px;box-shadow:0 8px 32px rgba(16,185,129,.35)">✅</div>
-  <div style="font-family:'DM Serif Display',serif;font-size:28px;margin-bottom:12px">Rezervácia potvrdená!</div>
-  <div class="ts-l" style="font-size:15px;line-height:1.6;margin-bottom:28px">Firma dostane oznámenie a čoskoro ťa kontaktuje.</div>
+  <div class="serif" style="font-size:28px;margin-bottom:12px">Rezervácia potvrdená!</div>
+  <div class="ts" style="font-size:15px;line-height:1.6;margin-bottom:28px">Firma dostane oznámenie a čoskoro ťa kontaktuje.</div>
   <div class="card" style="width:100%;text-align:left;margin-bottom:24px">
-    <div class="flex jb sm" style="margin-bottom:8px"><span class="ts-l">Služba</span><span class="sb" id="suc-s"></span></div>
-    <div class="flex jb sm" style="margin-bottom:8px"><span class="ts-l">Termín</span><span id="suc-d"></span></div>
-    <div class="flex jb sm" style="margin-bottom:8px"><span class="ts-l">Záloha</span><span id="suc-dep"></span></div>
+    <div class="flex jb sm" style="margin-bottom:8px"><span class="ts">Služba</span><span class="sb" id="suc-s"></span></div>
+    <div class="flex jb sm" style="margin-bottom:8px"><span class="ts">Termín</span><span id="suc-d"></span></div>
+    <div class="flex jb sm" style="margin-bottom:8px"><span class="ts">Záloha</span><span id="suc-dep"></span></div>
     <div class="divider"></div>
     <div class="flex jb sb"><span>Zaplatené</span><span class="tg" id="suc-t"></span></div>
   </div>
   <button class="btn" onclick="goTo('home')">Späť na domov</button>
   <div style="height:12px"></div>
-  <button class="btn2" onclick="goTo('chats')">Otvoriť správy 💬</button>
+  <button class="btn2" onclick="goTo('chats-list')">Otvoriť správy 💬</button>
 </div>
 
 <!-- ========== CHATS LIST ========== -->
-<div class="screen" id="chats">
+<div class="screen" id="chats-list">
   <div class="topbar"><div class="tb-title">💬 Správy</div></div>
-  <div style="overflow-y:auto;padding:16px 18px 100px" id="chats-list"><div class="tc ts-l" style="padding:40px 0">Zatiaľ žiadne konverzácie.</div></div>
-  <div class="bnav">
+  <div style="overflow-y:auto;padding:16px 18px 100px" id="chats-list-inner"></div>
+  <nav class="bnav">
     <div class="ni" onclick="goTo('home')"><span class="ni-icon">🏠</span><span>Domov</span><div class="ni-dot"></div></div>
     <div class="ni" onclick="goTo('browse')"><span class="ni-icon">🔍</span><span>Hľadať</span><div class="ni-dot"></div></div>
     <div class="ni active"><span class="ni-icon">💬</span><span>Správy</span><div class="ni-dot"></div></div>
     <div class="ni" onclick="goTo('profile');loadProfile()"><span class="ni-icon">👤</span><span>Profil</span><div class="ni-dot"></div></div>
-  </div>
+  </nav>
 </div>
 
 <!-- ========== CHAT ========== -->
 <div class="screen" id="chat">
-  <div class="topbar"><button class="tb-back" onclick="goTo('chats')">‹</button><div class="tb-title" id="chat-title">Chat</div></div>
+  <div class="topbar">
+    <button class="tb-back" onclick="goTo('chats-list')">‹</button>
+    <div class="tb-title" id="chat-title">Chat</div>
+  </div>
   <div class="chat-area" id="chat-msgs"></div>
   <div class="chat-bar">
     <textarea class="chat-f" id="chat-in" placeholder="Napíš správu…" rows="1" onkeydown="chatKey(event)"></textarea>
@@ -446,37 +298,40 @@ select.fi option{background:var(--navy2);color:var(--white)}
 <div class="screen" id="profile">
   <div class="prof-hdr">
     <div class="prof-av" id="p-av">👤</div>
-    <div style="font-family:'DM Serif Display',serif;font-size:24px" id="p-name">…</div>
-    <div class="ts-l sm mt8" id="p-email"></div>
+    <div class="serif" style="font-size:24px" id="p-name">…</div>
+    <div class="ts sm mt8" id="p-email"></div>
   </div>
   <div style="overflow-y:auto;padding:20px 18px 100px;display:flex;flex-direction:column;gap:14px">
     <div class="card">
       <div class="sec-t">Mesto pôsobenia</div>
-      <div class="flex gap10 mt8">
+      <div class="flex g10 mt8">
         <input class="fi" id="p-city-i" placeholder="Napr. Žilina" style="flex:1">
-        <button class="btn" style="width:auto;padding:13px 18px;font-size:14px" onclick="saveCity()">Uložiť</button>
+        <button class="btn btn-sm" style="width:auto" onclick="saveCity()">Uložiť</button>
       </div>
-      <div class="ts-l sm mt8">Aktuálne: <span id="p-city">—</span></div>
+      <div class="ts sm mt8">Aktuálne: <span id="p-city">—</span></div>
     </div>
     <div class="card card-c" onclick="goTo('dashboard');loadDash()">
-      <div class="flex jb ac"><div><div class="sb">📊 Dashboard</div><div class="ts-l sm mt8">Zákazky, zárobky, štatistiky</div></div><span style="color:var(--slate);font-size:22px">›</span></div>
+      <div class="flex jb ac"><div><div class="sb">📊 Dashboard</div><div class="ts sm mt8">Zákazky, zárobky, štatistiky</div></div><span class="ts" style="font-size:22px">›</span></div>
     </div>
     <div class="card card-c" onclick="goTo('add-service')">
-      <div class="flex jb ac"><div><div class="sb">➕ Pridať novú ponuku</div><div class="ts-l sm mt8">Pridaj brigádu alebo službu</div></div><span style="color:var(--slate);font-size:22px">›</span></div>
+      <div class="flex jb ac"><div><div class="sb">➕ Pridať novú ponuku</div><div class="ts sm mt8">Pridaj brigádu alebo službu</div></div><span class="ts" style="font-size:22px">›</span></div>
     </div>
     <button class="btn2" onclick="doLogout()">Odhlásiť sa</button>
   </div>
-  <div class="bnav">
+  <nav class="bnav">
     <div class="ni" onclick="goTo('home')"><span class="ni-icon">🏠</span><span>Domov</span><div class="ni-dot"></div></div>
     <div class="ni" onclick="goTo('browse')"><span class="ni-icon">🔍</span><span>Hľadať</span><div class="ni-dot"></div></div>
-    <div class="ni" onclick="goTo('chats')"><span class="ni-icon">💬</span><span>Správy</span><div class="ni-dot"></div></div>
+    <div class="ni" onclick="goTo('chats-list')"><span class="ni-icon">💬</span><span>Správy</span><div class="ni-dot"></div></div>
     <div class="ni active"><span class="ni-icon">👤</span><span>Profil</span><div class="ni-dot"></div></div>
-  </div>
+  </nav>
 </div>
 
 <!-- ========== DASHBOARD ========== -->
 <div class="screen" id="dashboard">
-  <div class="topbar"><button class="tb-back" onclick="goTo('profile')">‹</button><div class="tb-title">📊 Dashboard</div></div>
+  <div class="topbar">
+    <button class="tb-back" onclick="goTo('profile')">‹</button>
+    <div class="tb-title">📊 Dashboard</div>
+  </div>
   <div style="overflow-y:auto;padding:20px 18px 100px;display:flex;flex-direction:column;gap:16px">
     <div class="stats-g">
       <div class="stat-t"><div class="stat-v" id="d-total">—</div><div class="stat-l">Celkovo zákaziek</div></div>
@@ -484,23 +339,50 @@ select.fi option{background:var(--navy2);color:var(--white)}
       <div class="stat-t"><div class="stat-v tok" id="d-earn">—</div><div class="stat-l">Celkový zárobok</div></div>
       <div class="stat-t"><div class="stat-v" id="d-rat">—</div><div class="stat-l">Hodnotenie</div></div>
     </div>
-    <div class="sec-t" style="padding:0">Moje zákazky</div>
+    <div class="sec-t" style="padding:0">Prijaté zákazky</div>
     <div id="d-bookings"></div>
-    <button class="btn" onclick="goTo('add-service')">➕ Pridať novú ponuku</button>
     <div class="sec-t" style="padding:0">Moje ponuky</div>
     <div id="d-services"></div>
+    <button class="btn" onclick="goTo('add-service')">➕ Pridať novú ponuku</button>
   </div>
+</div>
+
+<!-- ========== HODNOTENIE ========== -->
+<div class="screen" id="rating" style="align-items:center;justify-content:center;padding:40px 24px;text-align:center">
+  <div style="font-size:48px;margin-bottom:16px">⭐</div>
+  <div class="serif" style="font-size:26px;margin-bottom:8px">Ohodnoť zákazníka</div>
+  <div class="ts" style="font-size:14px;margin-bottom:28px;line-height:1.6">Ako sa zákazník zachoval? Hodnotenie pomôže komunite.</div>
+  <div class="stars-r" style="margin-bottom:24px">
+    <button class="star-b" onclick="setR(1)">☆</button>
+    <button class="star-b" onclick="setR(2)">☆</button>
+    <button class="star-b" onclick="setR(3)">☆</button>
+    <button class="star-b" onclick="setR(4)">☆</button>
+    <button class="star-b" onclick="setR(5)">☆</button>
+  </div>
+  <textarea class="fi" id="r-comment" rows="3" placeholder="Komentár (nepovinné)…" style="margin-bottom:16px;text-align:left"></textarea>
+  <button class="btn" onclick="submitRating()">Potvrdiť dokončenie</button>
+  <div style="height:12px"></div>
+  <button class="btn2" onclick="goTo('dashboard');loadDash()">Preskočiť</button>
 </div>
 
 <!-- ========== PRIDANIE PONUKY ========== -->
 <div class="screen" id="add-service">
-  <div class="topbar"><button class="tb-back" onclick="goTo('profile')">‹</button><div class="tb-title">➕ Nová ponuka</div></div>
+  <div class="topbar">
+    <button class="tb-back" onclick="goTo('profile')">‹</button>
+    <div class="tb-title">➕ Nová ponuka</div>
+  </div>
   <div style="overflow-y:auto;padding:20px 18px 100px;display:flex;flex-direction:column;gap:16px">
-    <div style="background:rgba(245,158,11,.07);border:1px solid rgba(245,158,11,.2);border-radius:14px;padding:14px">
-      <div class="sm ts-l" style="line-height:1.6">💡 Tvoja ponuka bude viditeľná všetkým zákazníkom. Môžeš sa rozhodnúť či chceš zverejniť svoje meno alebo zostať <strong>inkognito</strong>.</div>
+
+    <div class="dep-box" style="background:rgba(245,158,11,.07)">
+      <div class="sm ts" style="line-height:1.6">💡 Tvoja ponuka bude viditeľná všetkým zákazníkom. Môžeš zostať <strong>inkognito</strong> – zákazníci neuvidia tvoje meno.</div>
     </div>
-    <div class="fg"><label class="fl">Názov ponuky *</label><input class="fi" id="a-title" placeholder="Napr. Kopanie záhradného múriku"></div>
-    <div class="fg"><label class="fl">Kategória *</label>
+
+    <div class="fg">
+      <label class="fl">Názov ponuky *</label>
+      <input class="fi" id="a-title" placeholder="Napr. Kopanie záhradného múriku">
+    </div>
+    <div class="fg">
+      <label class="fl">Kategória *</label>
       <select class="fi" id="a-cat">
         <option value="sewing">🧵 Krajčírstvo</option>
         <option value="cleaning">🧹 Upratovanie</option>
@@ -513,832 +395,80 @@ select.fi option{background:var(--navy2);color:var(--white)}
         <option value="other">📋 Iné</option>
       </select>
     </div>
-    <div class="fg"><label class="fl">Cena *</label><input class="fi" id="a-price" placeholder="Napr. 10€/hod alebo od 50€"></div>
-    <div class="fg"><label class="fl">Čas realizácie</label><input class="fi" id="a-dur" placeholder="Napr. 2–3 hodiny, 1 deň"></div>
-    <div class="fg"><label class="fl">Mesto / oblasť</label><input class="fi" id="a-city" placeholder="Napr. Žilina, Bytča, celý okres"></div>
-    <div class="fg"><label class="fl">Adresa (nepovinné)</label><input class="fi" id="a-addr" placeholder="Napr. Hviezdoslavova 12, Žilina"></div>
-    <div class="fg"><label class="fl">Telefón (nepovinné)</label><input class="fi" id="a-phone" type="tel" placeholder="+421 900 000 000"></div>
-    <div class="fg"><label class="fl">Popis</label><textarea class="fi" id="a-desc" rows="4" placeholder="Popiš čo ponúkaš, skúsenosti, čo je zahrnuté v cene…"></textarea></div>
+    <div class="fg">
+      <label class="fl">Cena *</label>
+      <input class="fi" id="a-price" placeholder="Napr. 10€/hod alebo od 50€">
+    </div>
+    <div class="fg">
+      <label class="fl">Čas realizácie</label>
+      <input class="fi" id="a-dur" placeholder="Napr. 2–3 hodiny, 1 deň">
+    </div>
+    <div class="fg">
+      <label class="fl">Mesto / oblasť</label>
+      <input class="fi" id="a-city" placeholder="Napr. Žilina, Bytča, celý okres">
+    </div>
+    <div class="fg">
+      <label class="fl">Adresa (voliteľné)</label>
+      <input class="fi" id="a-addr" placeholder="Napr. Hviezdoslavova 12, Žilina">
+    </div>
+    <div class="fg">
+      <label class="fl">Telefón (voliteľné)</label>
+      <input class="fi" id="a-phone" type="tel" placeholder="+421 900 000 000">
+    </div>
+    <div class="fg">
+      <label class="fl">Popis ponuky</label>
+      <textarea class="fi" id="a-desc" rows="4" placeholder="Popiš čo ponúkaš, skúsenosti, čo je zahrnuté v cene…"></textarea>
+    </div>
 
-    <div style="background:var(--card);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:16px">
-      <div class="sb sm" style="margin-bottom:12px">🔒 Nastavenia súkromia</div>
-      <label style="display:flex;align-items:center;gap:10px;cursor:pointer;margin-bottom:10px">
-        <input type="checkbox" id="a-incognito" style="width:18px;height:18px;accent-color:var(--gold)">
-        <div><div class="sm sb">Inkognito mód</div><div class="xs ts-l mt8">Zákazníci neuvidia tvoje meno — len ponuku</div></div>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <label class="fi-check">
+        <input type="checkbox" id="a-incognito">
+        <div><div class="sm sb">🕵️ Inkognito mód</div><div class="xs ts mt8">Zákazníci neuvidia tvoje meno</div></div>
       </label>
-      <label style="display:flex;align-items:center;gap:10px;cursor:pointer">
-        <input type="checkbox" id="a-has-dep" onchange="togDep()" style="width:18px;height:18px;accent-color:var(--gold)">
-        <div><div class="sm sb">Vyžadovať zálohu (zabezpeka)</div><div class="xs ts-l mt8">Zákazník zaplatí zálohu pri rezervácii — vráti sa mu po dokončení</div></div>
+      <label class="fi-check">
+        <input type="checkbox" id="a-has-dep" onchange="togDep()">
+        <div><div class="sm sb">🔒 Vyžadovať zálohu (zabezpeka)</div><div class="xs ts mt8">Zákazník zaplatí zálohu – vráti sa mu po dokončení</div></div>
       </label>
     </div>
 
-    <div id="dep-wrap" style="display:none">
-      <div class="fg"><label class="fl">Výška zálohy (€)</label><input class="fi" id="a-dep" type="number" min="0" max="500" placeholder="Napr. 10"></div>
-      <div class="dep-box"><div class="sm ts-l" style="line-height:1.6">Záloha sa zákazníkovi vráti automaticky po tvojom potvrdení dokončenia práce.</div></div>
+    <div id="dep-wrap" style="display:none;display:flex;flex-direction:column;gap:10px">
+      <div class="fg">
+        <label class="fl">Výška zálohy (€)</label>
+        <input class="fi" id="a-dep" type="number" min="0" max="500" placeholder="Napr. 10">
+      </div>
+      <div class="dep-box">
+        <div class="sm ts" style="line-height:1.6">Záloha sa zákazníkovi vráti automaticky po tvojom potvrdení dokončenia práce a jeho hodnotení.</div>
+      </div>
     </div>
 
-    <button class="btn" onclick="submitService()">🐝 Zverejniť ponuku</button>
+    <button class="btn" id="submit-svc-btn" onclick="submitService()">🐝 Zverejniť ponuku</button>
   </div>
 </div>
 
-<!-- ========== HODNOTENIE ========== -->
-<div class="screen" id="rating" style="align-items:center;justify-content:center;padding:40px 24px;text-align:center">
-  <input type="hidden" id="r-bid"><input type="hidden" id="r-cid">
-  <div style="font-size:48px;margin-bottom:16px">⭐</div>
-  <div style="font-family:'DM Serif Display',serif;font-size:26px;margin-bottom:8px">Ohodnoť zákazníka</div>
-  <div class="ts-l" style="font-size:14px;margin-bottom:28px;line-height:1.6">Ako sa zákazník zachoval? Hodnotenie pomôže komunite.</div>
-  <div class="stars-r" style="margin-bottom:24px">
-    <button class="star-b" onclick="setR(1)">☆</button><button class="star-b" onclick="setR(2)">☆</button>
-    <button class="star-b" onclick="setR(3)">☆</button><button class="star-b" onclick="setR(4)">☆</button>
-    <button class="star-b" onclick="setR(5)">☆</button>
-  </div>
-  <textarea class="fi" id="r-comment" rows="3" placeholder="Komentár (nepovinné)…" style="margin-bottom:16px;text-align:left"></textarea>
-  <button class="btn" onclick="submitRating()">Potvrdiť dokončenie</button>
-  <div style="height:12px"></div>
-  <button class="btn2" onclick="goTo('dashboard');loadDash()">Preskočiť</button>
-</div>
-
-<script>
-// Tieto premenné sa naplnia neskôr z Firebase init bloku
-let auth, db, rtdb;
-
-// ============================================================
-// STAV
-// ============================================================
-const S = {
-  user: null, profile: null,
-  service: null, booking: null,
-  chat: { id: null, unsub: null },
-  slot: null, pay: 'card', rating: 0,
-  allJobs: [], catFilter: '', searchFilter: ''
-};
-
-const CATS = {
-  sewing:'🧵 Krajčírstvo', cleaning:'🧹 Upratovanie', digging:'⛏️ Výkopy',
-  delivery:'🚗 Donáška', garden:'🌿 Záhrada', repair:'🔧 Opravár',
-  painting:'🎨 Maliar', moving:'📦 Sťahovanie', other:'📋 Iné'
-};
-const CAT_ICONS = {
-  sewing:'🧵',cleaning:'🧹',digging:'⛏️',delivery:'🚗',
-  garden:'🌿',repair:'🔧',painting:'🎨',moving:'📦',other:'📋'
-};
-
-// ============================================================
-// LOKÁLNE FIRMY V ŽILINE (reálne, bez Google Maps)
-// ============================================================
-const LOCAL_FIRMS = [
-  {
-    id:'local_1', title:'Krajčírstvo Mária – šitie na zákazku', category:'sewing',
-    providerName:'Krajčírstvo Mária', incognito:false,
-    price:'od 20€', duration:'1–5 dní', depositAmount:0,
-    city:'Žilina', address:'Hviezdoslavova 12, Žilina',
-    phone:'+421 905 123 456',
-    description:'Profesionálne šitie dámskych a pánských odevov na zákazku. Opravy, úpravy, svadobné šaty. Konzultácia zdarma. Pôsobím v Žiline-Solinky od roku 2010.',
-    rating:4.8, ratingCount:34, isLocal:true, providerId:'local_1'
-  },
-  {
-    id:'local_2', title:'UpratovaciaSveta – upratovanie bytov a domov', category:'cleaning',
-    providerName:'Upratovacia Sveta', incognito:false,
-    price:'8€/hod', duration:'2–4 hodiny', depositAmount:0,
-    city:'Žilina', address:'Žilina a okolie',
-    phone:'+421 911 234 567',
-    description:'Profesionálne upratovanie bytov, domov, kancelárií. Ekologické čistiace prostriedky. Flexibilný rozvrh. Referencie k dispozícii.',
-    rating:4.9, ratingCount:56, isLocal:true, providerId:'local_2'
-  },
-  {
-    id:'local_3', title:'Zemné práce – Ján Horváth', category:'digging',
-    providerName:'Ján Horváth', incognito:false,
-    price:'12€/hod', duration:'Podľa rozsahu', depositAmount:10,
-    city:'Žilina a okolie', address:'Bytča, Žilina',
-    phone:'+421 944 345 678',
-    description:'Výkopové a zemné práce – jamy, priekopy, základy. Vlastné náradie a stroje. Skúsenosti 15 rokov. Pôsobím v Žiline, Bytči a okolí.',
-    rating:4.6, ratingCount:21, isLocal:true, providerId:'local_3'
-  },
-  {
-    id:'local_4', title:'Záhradníctvo Peter – starostlivosť o záhradu', category:'garden',
-    providerName:'Záhradníctvo Peter', incognito:false,
-    price:'10€/hod', duration:'Podľa dohody', depositAmount:0,
-    city:'Žilina', address:'Žilina – Trnové, Bánová',
-    phone:'+421 902 456 789',
-    description:'Kosenie trávy, strihanie kríkov, výsadba, mulčovanie. Pravidelná starostlivosť aj jednorazové práce. Záhrada na dosah ruky.',
-    rating:4.7, ratingCount:18, isLocal:true, providerId:'local_4'
-  },
-  {
-    id:'local_5', title:'Maliar Tomáš – maľovanie bytov a domov', category:'painting',
-    providerName:'Tomáš Maliar', incognito:false,
-    price:'od 5€/m²', duration:'1–3 dni', depositAmount:20,
-    city:'Žilina', address:'Žilina a okolie 30km',
-    phone:'+421 918 567 890',
-    description:'Maľovanie interiérov, fasád, stropov. Vlastné náradie, materiál na dohodu. Zákazky po celom Žilinskom kraji. Ukážky prác k dispozícii.',
-    rating:4.5, ratingCount:29, isLocal:true, providerId:'local_5'
-  },
-  {
-    id:'local_6', title:'Sťahovanie Kysuce – profesionálne sťahovanie', category:'moving',
-    providerName:'Sťahovanie Kysuce', incognito:false,
-    price:'od 150€', duration:'Pol dňa – 2 dni', depositAmount:30,
-    city:'Žilina, Kysuce', address:'Čadca, Žilina',
-    phone:'+421 903 678 901',
-    description:'Profesionálne sťahovanie bytov, domov, kancelárií. Vlastné vozidlo, zabalenie nábytku. Poistenie prepravovaného majetku.',
-    rating:4.8, ratingCount:42, isLocal:true, providerId:'local_6'
-  },
-  {
-    id:'local_7', title:'Opravár Pavel – opravy spotrebičov a elektriky', category:'repair',
-    providerName:'Pavel Opravár', incognito:false,
-    price:'15€/hod', duration:'1–3 hodiny', depositAmount:0,
-    city:'Žilina', address:'Žilina – Vlčince',
-    phone:'+421 907 789 012',
-    description:'Opravy domácich spotrebičov, drobné elektroinštalačné práce, opravy nábytku. Rýchly príchod, poctivá práca.',
-    rating:4.4, ratingCount:15, isLocal:true, providerId:'local_7'
-  },
-  {
-    id:'local_8', title:'Donáška Martin – rozvoz tovaru a balíkov', category:'delivery',
-    providerName:'Martin Donáška', incognito:false,
-    price:'5€ / odvoz', duration:'Do 2 hodín', depositAmount:0,
-    city:'Žilina a okolie', address:'Žilina',
-    phone:'+421 915 890 123',
-    description:'Rýchla donáška a rozvoz po Žiline a okolí. Nákupy, balíky, stahúvanie. Vlastné auto. K dispozícii aj víkendy.',
-    rating:4.6, ratingCount:38, isLocal:true, providerId:'local_8'
-  }
-];
-
-function hide(){ document.getElementById('loading').style.display='none'; }
-function show(){ document.getElementById('loading').style.display='flex'; }
-
-// ============================================================
-// AUTH
-// ============================================================
-async function loginGoogle() {
-  show();
-  try {
-    const p = new firebase.auth.GoogleAuthProvider();
-    p.setCustomParameters({ prompt:'select_account' });
-    await auth.signInWithPopup(p);
-  } catch(e) {
-    hide(); toast('Prihlásenie zlyhalo: ' + e.message);
-  }
-}
-window.loginGoogle = loginGoogle;
-
-async function doLogout() {
-  if(!confirm('Odhlásiť sa?')) return;
-  await auth.signOut();
-}
-window.doLogout = doLogout;
-
-async function setRole(role) {
-  show();
-  await db.collection('users').doc(S.user.uid).set({
-    uid: S.user.uid, name: S.user.displayName,
-    email: S.user.email, photo: S.user.photoURL,
-    role, city:'Žilina', rating:0, ratingCount:0,
-    createdAt: firebase.firestore.FieldValue.serverTimestamp()
-  }, { merge:true });
-  S.profile = await getProfile(S.user.uid);
-  hide(); goTo('home'); initHome();
-}
-window.setRole = setRole;
-
-async function getProfile(uid) {
-  const d = await db.collection('users').doc(uid).get();
-  return d.exists ? d.data() : null;
-}
-
-// ============================================================
-// HOME
-// ============================================================
-async function initHome() {
-  const h = new Date().getHours();
-  g('h-greet').textContent = h<12?'Dobré ráno 👋':h<18?'Dobrý deň 👋':'Dobrý večer 👋';
-  g('h-name').textContent  = S.profile?.name?.split(' ')[0] || 'Používateľ';
-  g('h-city').textContent  = S.profile?.city || 'Žilina';
-  renderCats();
-  await loadAllJobs();
-}
-
-function renderCats() {
-  const cats = [
-    {k:'sewing',i:'🧵',n:'Krajčírstvo'},{k:'cleaning',i:'🧹',n:'Upratovanie'},
-    {k:'digging',i:'⛏️',n:'Výkopové práce'},{k:'delivery',i:'🚗',n:'Donáška'},
-    {k:'garden',i:'🌿',n:'Záhrada'},{k:'repair',i:'🔧',n:'Opravár'},
-    {k:'painting',i:'🎨',n:'Maliar'},{k:'moving',i:'📦',n:'Sťahovanie'}
-  ];
-  g('cats-grid').innerHTML = cats.map(c => `
-    <div class="cat-c" onclick="browseBy('${c.k}')">
-      <span class="cat-icon">${c.i}</span>
-      <div class="cat-name">${c.n}</div>
-      <div class="cat-cnt" id="cc-${c.k}">Načítavam…</div>
-    </div>`).join('');
-}
-
-async function loadAllJobs() {
-  try {
-    // Načítaj z Firestore
-    const snap = await db.collection('services')
-      .where('active','==',true)
-      .orderBy('createdAt','desc')
-      .limit(50).get();
-    const fbJobs = snap.docs.map(d => ({ id:d.id, ...d.data() }));
-    // Spoj s lokálnymi firmami
-    S.allJobs = [...fbJobs, ...LOCAL_FIRMS];
-    renderJobList(S.allJobs, 'home-jobs');
-    renderJobList(S.allJobs, 'browse-jobs');
-    // Update počty
-    Object.keys(CATS).forEach(k => {
-      const el = g('cc-'+k);
-      if(el) {
-        const cnt = S.allJobs.filter(j=>j.category===k).length;
-        el.textContent = cnt + (cnt===1?' ponuka':cnt<5?' ponuky':' ponúk');
-      }
-    });
-  } catch(e) {
-    console.error(e);
-    // Ak Firestore failne, zobraz aspoň lokálne
-    S.allJobs = [...LOCAL_FIRMS];
-    renderJobList(S.allJobs, 'home-jobs');
-    renderJobList(S.allJobs, 'browse-jobs');
-  }
-}
-
-function renderJobList(jobs, containerId) {
-  const el = g(containerId);
-  if(!el) return;
-  if(!jobs.length) {
-    el.innerHTML = `<div class="tc ts-l" style="padding:32px 0">Žiadne ponuky nenájdené.<br><br><button class="btn" style="width:auto;padding:12px 24px" onclick="goTo('add-service')">➕ Pridaj prvú ponuku</button></div>`;
-    return;
-  }
-  el.innerHTML = jobs.map(j => `
-    <div class="job-c" onclick="showDetail('${j.id}')">
-      <div class="job-ico">${CAT_ICONS[j.category]||'📋'}</div>
-      <div style="flex:1;min-width:0">
-        <div class="job-t">${j.title}</div>
-        <div class="job-m">📍 ${j.city||'Žilina'} · ${j.incognito?'Inkognito':j.providerName||''}</div>
-        ${j.rating?`<div style="color:var(--gold);font-size:12px">★ ${j.rating} (${j.ratingCount})</div>`:''}
-      </div>
-      <div style="text-align:right;flex-shrink:0">
-        <div class="job-p">${j.price||'?'}</div>
-        ${j.depositAmount?`<div class="xs ts-l">záloha ${j.depositAmount}€</div>`:''}
-        ${j.isLocal?'<div class="xs" style="color:#6ee7b7">✓ overená</div>':''}
-      </div>
-    </div>`).join('');
-}
-
-// ============================================================
-// BROWSE / FILTER
-// ============================================================
-function browseBy(cat) {
-  S.catFilter = cat;
-  goTo('browse');
-  document.querySelectorAll('.fpill').forEach(p => p.classList.remove('active'));
-  applyFilters();
-}
-window.browseBy = browseBy;
-
-function filterCat(el, cat) {
-  S.catFilter = cat;
-  document.querySelectorAll('.fpill').forEach(p => p.classList.remove('active'));
-  el.classList.add('active');
-  applyFilters();
-}
-window.filterCat = filterCat;
-
-function filterJobs() {
-  S.searchFilter = g('search-input').value.toLowerCase();
-  applyFilters();
-}
-window.filterJobs = filterJobs;
-
-function applyFilters() {
-  let jobs = [...S.allJobs];
-  if(S.catFilter) jobs = jobs.filter(j => j.category === S.catFilter);
-  if(S.searchFilter) jobs = jobs.filter(j =>
-    j.title.toLowerCase().includes(S.searchFilter) ||
-    (j.description||'').toLowerCase().includes(S.searchFilter) ||
-    (j.city||'').toLowerCase().includes(S.searchFilter)
-  );
-  renderJobList(jobs, 'browse-jobs');
-}
-
-// ============================================================
-// SERVICE DETAIL
-// ============================================================
-async function showDetail(id) {
-  show();
-  let job = S.allJobs.find(j => j.id === id);
-  if(!job) {
-    try {
-      const d = await db.collection('services').doc(id).get();
-      if(d.exists) job = { id:d.id, ...d.data() };
-    } catch(e) {}
-  }
-  if(!job) { hide(); toast('Ponuka nenájdená.'); return; }
-  S.service = job;
-
-  g('d-icon').textContent   = CAT_ICONS[job.category]||'📋';
-  g('d-title').textContent  = job.title;
-  g('d-sub').textContent    = (CATS[job.category]||'') + ' · ' + (job.city||'Žilina');
-  g('d-prov').textContent   = job.incognito ? '🕵️ Inkognito' : (job.providerName||'Poskytovateľ');
-  g('d-rating').textContent = job.rating ? `★ ${job.rating} (${job.ratingCount} hodnotení)` : 'Nové';
-  g('d-source-badge').innerHTML = job.isLocal
-    ? '<span class="badge-ok">✓ Overená lokálna firma</span>'
-    : '<span class="chip">Používateľ platformy</span>';
-  g('d-price').textContent  = job.price||'Na dohodu';
-  g('d-dur').textContent    = job.duration||'Podľa dohody';
-  g('d-dep').textContent    = job.depositAmount ? job.depositAmount+'€' : 'Bez zálohy';
-  g('d-city-v').textContent = job.city||'Žilina';
-  g('d-desc').textContent   = job.description||'';
-
-  // Dep box
-  g('d-dep-box').style.display = job.depositAmount ? 'block' : 'none';
-  if(job.depositAmount) g('d-dep-amt').textContent = job.depositAmount+'€';
-
-  // Kontakt
-  if(job.address || job.phone) {
-    g('d-contact-sec').style.display = 'block';
-    g('d-contact').innerHTML = [
-      job.address ? `📍 ${job.address}` : '',
-      job.phone   ? `📞 <a href="tel:${job.phone}" style="color:var(--goldf)">${job.phone}</a>` : ''
-    ].filter(Boolean).join('<br>');
-  } else {
-    g('d-contact-sec').style.display = 'none';
-  }
-
-  // Own service?
-  const isOwn = S.user?.uid === job.providerId;
-  g('d-chat-btn').style.display  = isOwn || job.isLocal ? 'none' : 'block';
-  g('d-chat-bot').style.display  = isOwn || job.isLocal ? 'none' : 'block';
-  g('d-book-btn').textContent    = job.isLocal ? '📞 Kontaktovať' : 'Rezervovať termín';
-  g('d-book-btn').onclick        = job.isLocal ? () => {
-    if(job.phone) window.location.href = 'tel:'+job.phone;
-    else toast('Kontakt: ' + (job.address||''));
-  } : startBooking;
-
-  // Reviews
-  try {
-    const rv = await db.collection('reviews').where('targetId','==',id).orderBy('createdAt','desc').limit(5).get();
-    if(rv.empty) {
-      g('d-reviews').innerHTML = '<div class="ts-l sm">Zatiaľ žiadne hodnotenia.</div>';
-    } else {
-      g('d-reviews').innerHTML = rv.docs.map(r => {
-        const d = r.data();
-        return `<div class="card" style="margin-bottom:10px">
-          <div class="flex ac gap10">
-            <div class="av" style="width:36px;height:36px;font-size:16px">${d.reviewerPhoto?`<img src="${d.reviewerPhoto}" style="width:100%;height:100%;object-fit:cover">` : '👤'}</div>
-            <div><div class="sb sm">${d.reviewerName}</div><div style="color:var(--gold);font-size:12px">${'★'.repeat(d.rating)}${'☆'.repeat(5-d.rating)}</div></div>
-          </div>
-          ${d.comment?`<p class="ts-l sm mt8">${d.comment}</p>`:''}
-        </div>`;
-      }).join('');
-    }
-  } catch(e) {
-    g('d-reviews').innerHTML = '<div class="ts-l sm">Zatiaľ žiadne hodnotenia.</div>';
-  }
-
-  hide(); goTo('sdetail');
-}
-window.showDetail = showDetail;
-
-// ============================================================
-// BOOKING
-// ============================================================
-function startBooking() {
-  if(!S.user) { toast('Najskôr sa prihlás.'); goTo('splash'); return; }
-  S.slot = null;
-  g('b-date').min = new Date().toISOString().split('T')[0];
-  g('b-date').value = new Date().toISOString().split('T')[0];
-  g('b-desc').value = '';
-  document.querySelectorAll('.ts').forEach(t => t.classList.remove('sel'));
-  nextStep(1);
-  goTo('booking');
-}
-window.startBooking = startBooking;
-
-function nextStep(n) {
-  document.querySelectorAll('.bstep').forEach(s => s.classList.remove('active'));
-  g('bs'+n)?.classList.add('active');
-  for(let i=1;i<=3;i++) {
-    const d = g('s'+i);
-    d.classList.remove('active','done');
-    if(i<n){ d.classList.add('done'); d.textContent='✓'; }
-    else if(i===n){ d.classList.add('active'); d.textContent=i; }
-    else d.textContent=i;
-  }
-  g('s-label').textContent = ['Termín a popis','Zabezpeka','Platba'][n-1];
-  if(n===2) fillDep();
-  if(n===3) fillPay();
-}
-window.nextStep = nextStep;
-
-function fillDep() {
-  const dep = S.service?.depositAmount||0;
-  if(dep) {
-    g('bs2-dep').style.display='block'; g('bs2-nodep').style.display='none';
-    g('b-dep-v').textContent = dep+'€'; g('b-tot-v').textContent = (dep+1)+'€';
-  } else {
-    g('bs2-dep').style.display='none'; g('bs2-nodep').style.display='block';
-  }
-}
-function fillPay() {
-  const dep = S.service?.depositAmount||0;
-  g('p-dep').textContent = dep+'€'; g('p-tot').textContent = (dep+1)+'€';
-}
-
-function selSlot(el) {
-  document.querySelectorAll('.ts').forEach(t=>t.classList.remove('sel'));
-  el.classList.add('sel'); S.slot = el.textContent;
-}
-window.selSlot = selSlot;
-
-function selPay(el) {
-  document.querySelectorAll('.pm').forEach(m=>m.classList.remove('sel'));
-  el.classList.add('sel'); S.pay = el.dataset.m;
-}
-window.selPay = selPay;
-
-async function confirmBooking() {
-  if(!S.slot){ toast('Vyber čas termínu.'); nextStep(1); return; }
-  if(!S.user||!S.service) return;
-  show();
-  try {
-    const dep = S.service.depositAmount||0;
-    const ref = await db.collection('bookings').add({
-      serviceId:    S.service.id,
-      serviceTitle: S.service.title,
-      providerId:   S.service.providerId,
-      providerName: S.service.incognito?'Inkognito':S.service.providerName,
-      customerId:   S.user.uid,
-      customerName: S.user.displayName,
-      customerPhoto:S.user.photoURL,
-      date:         g('b-date').value,
-      time:         S.slot,
-      description:  g('b-desc').value,
-      depositAmount:dep,
-      platformFee:  1,
-      paymentMethod:S.pay,
-      status:       'pending',
-      city:         S.service.city||'Žilina',
-      createdAt:    firebase.firestore.FieldValue.serverTimestamp()
-    });
-    if(!S.service.isLocal) {
-      const cid = [S.user.uid, S.service.providerId].sort().join('_');
-      await db.collection('chatMeta').doc(cid).set({
-        participants:[S.user.uid, S.service.providerId],
-        serviceTitle:S.service.title,
-        lastMessage:'', lastMessageAt:firebase.firestore.FieldValue.serverTimestamp()
-      },{ merge:true });
-    }
-    g('suc-s').textContent  = S.service.title;
-    g('suc-d').textContent  = fmtDate(g('b-date').value)+', '+S.slot;
-    g('suc-dep').textContent= dep ? dep+'€ (bude vrátená)' : 'Bez zálohy';
-    g('suc-t').textContent  = (dep+1)+'€';
-    hide(); goTo('bsuccess');
-  } catch(e) {
-    hide(); toast('Chyba: '+e.message); console.error(e);
-  }
-}
-window.confirmBooking = confirmBooking;
-
-// ============================================================
-// CHAT
-// ============================================================
-function openChatFromDetail() {
-  if(!S.service||!S.user) return;
-  const s = S.service;
-  openChat(s.providerId, s.providerName, s.title);
-}
-window.openChatFromDetail = openChatFromDetail;
-
-function openChat(uid2, name, title) {
-  if(!S.user) return;
-  const cid = [S.user.uid, uid2].sort().join('_');
-  S.chat = { id:cid, other:uid2 };
-  g('chat-title').textContent = name||'Chat';
-  g('chat-in').value = '';
-  if(S.chat.unsub) S.chat.unsub();
-  const ref = rtdb.ref('chats/'+cid+'/messages');
-  S.chat.unsub = () => ref.off();
-  ref.on('value', snap => {
-    const msgs = [];
-    snap.forEach(c => msgs.push({ id:c.key, ...c.val() }));
-    renderMsgs(msgs);
-  });
-  db.collection('chatMeta').doc(cid).set({
-    participants:[S.user.uid, uid2],
-    serviceTitle:title||'', lastMessage:'',
-    lastMessageAt:firebase.firestore.FieldValue.serverTimestamp()
-  },{ merge:true });
-  goTo('chat');
-}
-window.openChat = openChat;
-
-function renderMsgs(msgs) {
-  const c = g('chat-msgs');
-  if(!msgs.length){
-    c.innerHTML='<div class="tc ts-l sm" style="padding:40px 0">Začni konverzáciu! 💬</div>'; return;
-  }
-  const me = S.user?.uid;
-  c.innerHTML = msgs.map(m => {
-    const mine = m.senderId===me;
-    return `<div class="msg-row ${mine?'msg-mine':''}">
-      ${!mine?`<div class="msg-av">${m.senderPhoto?`<img src="${m.senderPhoto}" style="width:100%;height:100%;border-radius:50%;object-fit:cover">`:'👤'}</div>`:''}
-      <div class="bub ${mine?'bub-m':'bub-t'}">
-        <div>${esc(m.text)}</div>
-        <div class="msg-time">${fmtTime(m.timestamp)}</div>
-      </div>
-    </div>`;
-  }).join('');
-  c.scrollTop = c.scrollHeight;
-}
-
-async function sendMsg() {
-  const txt = g('chat-in').value.trim();
-  if(!txt||!S.chat.id) return;
-  g('chat-in').value='';
-  try {
-    await rtdb.ref('chats/'+S.chat.id+'/messages').push({
-      text:txt, senderId:S.user.uid,
-      senderName:S.user.displayName, senderPhoto:S.user.photoURL,
-      timestamp:Date.now()
-    });
-    await db.collection('chatMeta').doc(S.chat.id).update({
-      lastMessage:txt.substring(0,60),
-      lastMessageAt:firebase.firestore.FieldValue.serverTimestamp()
-    });
-  } catch(e){ toast('Správu sa nepodarilo odoslať.'); }
-}
-window.sendMsg = sendMsg;
-
-function chatKey(e){ if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); sendMsg(); } }
-window.chatKey = chatKey;
-
-// ============================================================
-// PROFIL
-// ============================================================
-async function loadProfile() {
-  if(!S.user) return;
-  S.profile = await getProfile(S.user.uid);
-  g('p-av').innerHTML = S.user.photoURL
-    ? `<img src="${S.user.photoURL}" style="width:100%;height:100%;border-radius:50%;object-fit:cover">`
-    : '👤';
-  g('p-name').textContent  = S.user.displayName||'Používateľ';
-  g('p-email').textContent = S.user.email||'';
-  g('p-city').textContent  = S.profile?.city||'Nenastavené';
-  g('p-city-i').value      = S.profile?.city||'';
-}
-window.loadProfile = loadProfile;
-
-async function saveCity() {
-  const city = g('p-city-i').value.trim();
-  if(!city){ toast('Zadaj mesto.'); return; }
-  await db.collection('users').doc(S.user.uid).update({ city });
-  S.profile.city = city;
-  g('p-city').textContent = city;
-  g('h-city').textContent = city;
-  toast('Mesto uložené ✓');
-}
-window.saveCity = saveCity;
-
-// ============================================================
-// DASHBOARD
-// ============================================================
-async function loadDash() {
-  if(!S.user) return;
-  show();
-  try {
-    const bsnap = await db.collection('bookings')
-      .where('providerId','==',S.user.uid)
-      .orderBy('createdAt','desc').get();
-    const bookings = bsnap.docs.map(d=>({id:d.id,...d.data()}));
-    const done = bookings.filter(b=>b.status==='completed');
-    const earned = done.reduce((s,b)=>s+(b.priceValue||0),0);
-    g('d-total').textContent = bookings.length;
-    g('d-done').textContent  = done.length;
-    g('d-earn').textContent  = earned+'€';
-    g('d-rat').textContent   = S.profile?.rating||'—';
-
-    g('d-bookings').innerHTML = bookings.length ? bookings.map(b=>`
-      <div class="card" style="margin-bottom:10px">
-        <div class="flex jb ac">
-          <div><div class="sb">${b.serviceTitle}</div><div class="ts-l sm mt8">${b.customerName} · ${fmtDate(b.date)} ${b.time||''}</div></div>
-          <div>${stBadge(b.status)}</div>
-        </div>
-        ${b.status==='pending'?`<div class="flex gap10" style="margin-top:12px">
-          <button class="btn" style="padding:10px;font-size:13px" onclick="completeBook('${b.id}','${b.customerId}')">✅ Dokončené</button>
-          <button class="btn2" style="padding:10px;font-size:13px" onclick="cancelBook('${b.id}')">✕ Zrušiť</button>
-        </div>`:''}
-      </div>`).join('') : '<div class="ts-l sm tc" style="padding:24px 0">Zatiaľ žiadne zákazky.</div>';
-
-    // Moje služby
-    const ssnap = await db.collection('services')
-      .where('providerId','==',S.user.uid).get();
-    const svcs = ssnap.docs.map(d=>({id:d.id,...d.data()}));
-    g('d-services').innerHTML = svcs.length ? svcs.map(s=>`
-      <div class="card" style="margin-bottom:10px">
-        <div class="flex jb ac">
-          <div><div class="sb">${s.title}</div><div class="ts-l sm mt8">${CATS[s.category]||''} · ${s.price}</div></div>
-          <div class="${s.active?'badge-ok':'badge-err'}">${s.active?'Aktívna':'Neaktívna'}</div>
-        </div>
-        <button class="btn2" style="margin-top:10px;padding:8px;font-size:12px" onclick="toggleService('${s.id}',${s.active})">${s.active?'Deaktivovať':'Aktivovať'}</button>
-      </div>`).join('') : '<div class="ts-l sm tc" style="padding:16px 0">Žiadne ponuky. <button class="btn" style="width:auto;padding:8px 16px;font-size:13px;margin-top:8px" onclick="goTo(\'add-service\')">➕ Pridať</button></div>';
-
-  } catch(e){ console.error(e); toast('Chyba pri načítaní.'); }
-  hide();
-}
-window.loadDash = loadDash;
-
-async function cancelBook(bid) {
-  if(!confirm('Zrušiť zákazku?')) return;
-  await db.collection('bookings').doc(bid).update({ status:'cancelled' });
-  loadDash(); toast('Zákazka zrušená.');
-}
-window.cancelBook = cancelBook;
-
-async function toggleService(id, active) {
-  await db.collection('services').doc(id).update({ active:!active });
-  loadDash(); toast(active?'Ponuka deaktivovaná.':'Ponuka aktivovaná. ✓');
-}
-window.toggleService = toggleService;
-
-function completeBook(bid, cid) {
-  g('r-bid').value=bid; g('r-cid').value=cid;
-  document.querySelectorAll('.star-b').forEach(s=>{ s.classList.remove('active'); s.textContent='☆'; });
-  g('r-comment').value=''; S.rating=0;
-  goTo('rating');
-}
-window.completeBook = completeBook;
-
-let selRating=0;
-function setR(n) {
-  selRating=n;
-  document.querySelectorAll('.star-b').forEach((s,i)=>{
-    s.classList.toggle('active',i<n); s.textContent=i<n?'★':'☆';
-  });
-}
-window.setR = setR;
-
-async function submitRating() {
-  if(!selRating){ toast('Vyber hodnotenie.'); return; }
-  const bid=g('r-bid').value, cid=g('r-cid').value;
-  show();
-  try {
-    await db.collection('bookings').doc(bid).update({
-      status:'completed', providerRating:selRating,
-      completedAt:firebase.firestore.FieldValue.serverTimestamp()
-    });
-    await db.collection('reviews').add({
-      targetId:cid, bookingId:bid,
-      reviewerId:S.user.uid, reviewerName:S.user.displayName,
-      reviewerPhoto:S.user.photoURL, rating:selRating,
-      comment:g('r-comment').value,
-      createdAt:firebase.firestore.FieldValue.serverTimestamp()
-    });
-    const usnap = await db.collection('users').doc(cid).get();
-    if(usnap.exists){
-      const u=usnap.data();
-      const nc=(u.ratingCount||0)+1;
-      const nr=((u.rating||0)*(nc-1)+selRating)/nc;
-      await db.collection('users').doc(cid).update({ rating:Math.round(nr*10)/10, ratingCount:nc });
-    }
-    toast('Zákazka dokončená! Záloha vrátená zákazníkovi. ✓');
-    hide(); goTo('dashboard'); loadDash();
-  } catch(e){ hide(); toast('Chyba: '+e.message); }
-}
-window.submitRating = submitRating;
-
-// ============================================================
-// PRIDANIE PONUKY
-// ============================================================
-function togDep() {
-  g('dep-wrap').style.display = g('a-has-dep').checked ? 'block' : 'none';
-}
-window.togDep = togDep;
-
-async function submitService() {
-  const title = g('a-title').value.trim();
-  const price = g('a-price').value.trim();
-  if(!title||!price){ toast('Vyplň aspoň názov a cenu.'); return; }
-  if(!S.user){ toast('Nie si prihlásený.'); return; }
-  show();
-  try {
-    const dep = g('a-has-dep').checked ? (parseInt(g('a-dep').value)||0) : 0;
-    const incognito = g('a-incognito').checked;
-    await db.collection('services').add({
-      title, price,
-      category:    g('a-cat').value,
-      duration:    g('a-dur').value.trim(),
-      city:        g('a-city').value.trim()||S.profile?.city||'Žilina',
-      address:     g('a-addr').value.trim(),
-      phone:       g('a-phone').value.trim(),
-      description: g('a-desc').value.trim(),
-      depositAmount: dep,
-      incognito,
-      providerId:   S.user.uid,
-      providerName: S.user.displayName,
-      providerPhoto:S.user.photoURL,
-      active:      true,
-      rating:      0, ratingCount:0,
-      createdAt:   firebase.firestore.FieldValue.serverTimestamp()
-    });
-    // Reset
-    ['a-title','a-price','a-dur','a-city','a-addr','a-phone','a-desc','a-dep']
-      .forEach(id => { if(g(id)) g(id).value=''; });
-    g('a-has-dep').checked=false; g('a-incognito').checked=false;
-    g('dep-wrap').style.display='none';
-    await loadAllJobs();
-    toast('Ponuka zverejnená! 🐝');
-    hide(); goTo('dashboard'); loadDash();
-  } catch(e){ hide(); toast('Chyba: '+e.message); console.error(e); }
-}
-window.submitService = submitService;
-
-// ============================================================
-// NAVIGÁCIA
-// ============================================================
-function goTo(id) {
-  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
-  const el = document.getElementById(id);
-  if(el) el.classList.add('active');
-  window.scrollTo(0,0);
-  if(id==='chats') loadChatsList();
-  if(id==='browse') applyFilters();
-}
-window.goTo = goTo;
-
-async function loadChatsList() {
-  if(!S.user) return;
-  try {
-    const snap = await db.collection('chatMeta')
-      .where('participants','array-contains',S.user.uid)
-      .orderBy('lastMessageAt','desc').get();
-    const c = g('chats-list');
-    if(snap.empty){ c.innerHTML='<div class="tc ts-l" style="padding:40px 0">Zatiaľ žiadne konverzácie.<br><br>Rezervuj si službu a začni chatovať!</div>'; return; }
-    c.innerHTML = snap.docs.map(d=>{
-      const data=d.data();
-      const other=data.participants.find(p=>p!==S.user.uid);
-      return `<div class="job-c" onclick="openChat('${other}','${data.serviceTitle||'Chat'}','${data.serviceTitle||''}')">
-        <div class="job-ico" style="background:rgba(245,158,11,.1)">💬</div>
-        <div style="flex:1;min-width:0">
-          <div class="job-t">${data.serviceTitle||'Konverzácia'}</div>
-          <div class="job-m">${data.lastMessage||'Bez správ'}</div>
-        </div>
-      </div>`;
-    }).join('');
-  } catch(e){}
-}
-
-// ============================================================
-// UTILS
-// ============================================================
-function g(id){ return document.getElementById(id); }
-function esc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
-function fmtDate(s){ if(!s) return ''; return new Date(s).toLocaleDateString('sk-SK',{day:'numeric',month:'long'}); }
-function fmtTime(ts){ if(!ts) return ''; return new Date(ts).toLocaleTimeString('sk-SK',{hour:'2-digit',minute:'2-digit'}); }
-function stBadge(s){ return {pending:'<span class="badge-gold">Čaká</span>',confirmed:'<span class="badge-ok">Potvrdené</span>',completed:'<span class="badge-ok">Hotovo ✓</span>',cancelled:'<span class="badge-err">Zrušené</span>'}[s]||s; }
-
-let tTimer;
-function toast(msg){
-  const t=g('toast'); t.textContent=msg; t.classList.add('show');
-  clearTimeout(tTimer); tTimer=setTimeout(()=>t.classList.remove('show'),3200);
-}
-window.toast = toast;
-
-if('serviceWorker' in navigator){
-  navigator.serviceWorker.register('/sw.js').catch(()=>{});
-}
-</script>
-
-<!-- Firebase MUSÍ byť pred init kódom -->
+<!-- ========== FIREBASE SDK (synchronous – musí byť pred app.js) ========== -->
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
-<script>
-// Firebase init - spustí sa až keď sú SDK načítané
-const FB_CFG = {
-  apiKey: "AIzaSyAx4BeP6a-dGTzC_t6LFuWyJFIe0CxFIsA",
-  authDomain: "vcelicka-d8a24.firebaseapp.com",
-  databaseURL: "https://vcelicka-d8a24-default-rtdb.europe-west1.firebasedatabase.app",
-  projectId: "vcelicka-d8a24",
-  storageBucket: "vcelicka-d8a24.firebasestorage.app",
-  messagingSenderId: "600519261868",
-  appId: "1:600519261868:web:b25700846ac23b543da909"
-};
-firebase.initializeApp(FB_CFG);
-const auth = firebase.auth();
-const db   = firebase.firestore();
-const rtdb = firebase.database();
 
-// Spusti app
-auth.onAuthStateChanged(async user => {
-  if (user) {
-    S.user = user;
-    S.profile = await getProfile(user.uid);
-    if (!S.profile?.role) { hide(); goTo('role'); }
-    else { hide(); goTo('home'); initHome(); }
-  } else {
-    S.user = null; S.profile = null;
-    hide(); goTo('splash');
-  }
+<!-- FIREBASE INIT -->
+<script>
+firebase.initializeApp({
+  apiKey:            "AIzaSyAx4BeP6a-dGTzC_t6LFuWyJFIe0CxFIsA",
+  authDomain:        "vcelicka-d8a24.firebaseapp.com",
+  databaseURL:       "https://vcelicka-d8a24-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId:         "vcelicka-d8a24",
+  storageBucket:     "vcelicka-d8a24.firebasestorage.app",
+  messagingSenderId: "600519261868",
+  appId:             "1:600519261868:web:b25700846ac23b543da909"
 });
+var auth = firebase.auth();
+var db   = firebase.firestore();
+var rtdb = firebase.database();
 </script>
+
+<!-- APP (načíta sa po Firebase) -->
+<script src="js/app.js"></script>
+
 </body>
 </html>
