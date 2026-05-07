@@ -2,11 +2,15 @@
   "rules": {
     "chats": {
       "$chatId": {
+        ".read": "auth != null",
+        ".write": "auth != null",
         "messages": {
-          ".read": "auth != null",
-          ".write": "auth != null",
-          "$messageId": {
-            ".validate": "newData.hasChildren(['text','senderId','timestamp'])"
+          "$msgId": {
+            ".validate": "newData.hasChildren(['text','senderId','timestamp'])
+              && newData.child('senderId').val() == auth.uid
+              && newData.child('text').isString()
+              && newData.child('text').val().length > 0
+              && newData.child('text').val().length < 2000"
           }
         }
       }
