@@ -592,7 +592,7 @@ window.chatKey = function (e) {
 
 async function loadChatsList() {
   if (!S.user) return;
-  const c = g('chats-list');
+  const c = g('chats-list-inner');
   c.innerHTML = '<div class="empty"><div class="spin" style="margin:0 auto 12px"></div>Načítavam…</div>';
   try {
     const snap = await db.collection('chatMeta')
