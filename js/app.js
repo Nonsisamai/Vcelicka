@@ -5,6 +5,8 @@
 import * as FB from './firebase-service.js';
 import * as Maps from './maps-service.js';
 
+console.log("APP JS LOADED");
+
 // ---- STAV APLIKÁCIE ----
 const state = {
   user:            null,
