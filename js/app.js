@@ -1,715 +1,874 @@
-// ============================================================
-// VČELIČKA – Hlavná aplikácia
-// ============================================================
+/* ============================================================
+   VČELIČKA – app.js
+   Predpokladá: firebase compat SDK + auth, db, rtdb globálne
+   ============================================================ */
 
-import * as FB from './firebase-service.js';
-import * as Maps from './maps-service.js';
+'use strict';
 
-console.log("APP JS LOADED");
-
-// ---- STAV APLIKÁCIE ----
-const state = {
-  user:            null,
-  userProfile:     null,
-  currentScreen:   'splash',
-  currentService:  null,
-  currentBooking:  null,
-  currentChat:     null,
-  chatUnsubscribe: null,
-  services:        [],
-  mapCenter:       { lat: 49.2237, lng: 18.7394 },
-  bookingStep:     1,
-  selectedSlot:    null,
-  selectedPayment: 'card',
+/* ---- KONŠTANTY ---- */
+const CATS = {
+  sewing:   { label:'Krajčírstvo',     icon:'🧵' },
+  cleaning: { label:'Upratovanie',     icon:'🧹' },
+  digging:  { label:'Výkopové práce', icon:'⛏️' },
+  delivery: { label:'Donáška',         icon:'🚗' },
+  garden:   { label:'Záhrada',         icon:'🌿' },
+  repair:   { label:'Opravár',         icon:'🔧' },
+  painting: { label:'Maliar',          icon:'🎨' },
+  moving:   { label:'Sťahovanie',      icon:'📦' },
+  other:    { label:'Iné',             icon:'📋' },
 };
 
-const CATEGORIES = [
-  { key: 'sewing',   label: 'Krajčírstvo', icon: '🧵', query: 'krajčírstvo Žilina' },
-  { key: 'cleaning', label: 'Upratovanie', icon: '🧹', query: 'upratovacia služba Žilina' },
-  { key: 'digging',  label: 'Výkopové práce', icon: '⛏️', query: 'výkopové práce Žilina' },
-  { key: 'delivery', label: 'Donáška', icon: '🚗', query: 'donáška Žilina' },
-  { key: 'garden',   label: 'Záhrada', icon: '🌿', query: 'záhradníctvo Žilina' },
-  { key: 'repair',   label: 'Opravár', icon: '🔧', query: 'opravovňa Žilina' },
-  { key: 'painting', label: 'Maliar', icon: '🎨', query: 'maľovanie bytov Žilina' },
-  { key: 'moving',   label: 'Sťahovanie', icon: '📦', query: 'sťahovanie Žilina' },
+const LOCAL_FIRMS = [
+  { id:'lf1', title:'Krajčírstvo Mária – šitie na zákazku', category:'sewing',
+    providerName:'Krajčírstvo Mária', price:'od 20€', duration:'1–5 dní', depositAmount:0,
+    city:'Žilina', address:'Hviezdoslavova 12, Žilina', phone:'+421 905 123 456',
+    description:'Profesionálne šitie dámskych a pánských odevov na zákazku. Opravy, úpravy, svadobné šaty. Konzultácia zdarma. Pôsobím v Žiline-Solinky od roku 2010.',
+    rating:4.8, ratingCount:34, isLocal:true, providerId:'lf1', active:true },
+  { id:'lf2', title:'Upratovacia Sveta – byty a domy', category:'cleaning',
+    providerName:'Upratovacia Sveta', price:'8€/hod', duration:'2–4 hodiny', depositAmount:0,
+    city:'Žilina', address:'Žilina a okolie', phone:'+421 911 234 567',
+    description:'Profesionálne upratovanie bytov, domov, kancelárií. Ekologické čistiace prostriedky. Flexibilný rozvrh. Referencie k dispozícii.',
+    rating:4.9, ratingCount:56, isLocal:true, providerId:'lf2', active:true },
+  { id:'lf3', title:'Zemné práce – Ján Horváth', category:'digging',
+    providerName:'Ján Horváth', price:'12€/hod', duration:'Podľa rozsahu', depositAmount:10,
+    city:'Žilina a okolie', address:'Bytča, Žilina', phone:'+421 944 345 678',
+    description:'Výkopové a zemné práce – jamy, priekopy, základy. Vlastné náradie a stroje. 15 rokov skúseností. Pôsobím v Žiline, Bytči a okolí.',
+    rating:4.6, ratingCount:21, isLocal:true, providerId:'lf3', active:true },
+  { id:'lf4', title:'Záhradníctvo Peter – starostlivosť o záhradu', category:'garden',
+    providerName:'Záhradníctvo Peter', price:'10€/hod', duration:'Podľa dohody', depositAmount:0,
+    city:'Žilina', address:'Žilina – Trnové, Bánová', phone:'+421 902 456 789',
+    description:'Kosenie trávy, strihanie kríkov, výsadba, mulčovanie. Pravidelná starostlivosť aj jednorazové práce.',
+    rating:4.7, ratingCount:18, isLocal:true, providerId:'lf4', active:true },
+  { id:'lf5', title:'Maliar Tomáš – maľovanie bytov a domov', category:'painting',
+    providerName:'Tomáš Maliar', price:'od 5€/m²', duration:'1–3 dni', depositAmount:20,
+    city:'Žilina', address:'Žilina a okolie 30km', phone:'+421 918 567 890',
+    description:'Maľovanie interiérov, fasád, stropov. Vlastné náradie, materiál na dohodu. Zákazky po celom Žilinskom kraji.',
+    rating:4.5, ratingCount:29, isLocal:true, providerId:'lf5', active:true },
+  { id:'lf6', title:'Sťahovanie Kysuce – profesionálne sťahovanie', category:'moving',
+    providerName:'Sťahovanie Kysuce', price:'od 150€', duration:'Pol dňa – 2 dni', depositAmount:30,
+    city:'Žilina, Kysuce', address:'Čadca, Žilina', phone:'+421 903 678 901',
+    description:'Profesionálne sťahovanie bytov, domov, kancelárií. Vlastné vozidlo, zabalenie nábytku. Poistenie prepravovaného majetku.',
+    rating:4.8, ratingCount:42, isLocal:true, providerId:'lf6', active:true },
+  { id:'lf7', title:'Opravár Pavel – opravy a elektroinštalácie', category:'repair',
+    providerName:'Pavel Opravár', price:'15€/hod', duration:'1–3 hodiny', depositAmount:0,
+    city:'Žilina', address:'Žilina – Vlčince', phone:'+421 907 789 012',
+    description:'Opravy domácich spotrebičov, drobné elektroinštalačné práce, opravy nábytku. Rýchly príchod.',
+    rating:4.4, ratingCount:15, isLocal:true, providerId:'lf7', active:true },
+  { id:'lf8', title:'Donáška Martin – rozvoz a nákupy', category:'delivery',
+    providerName:'Martin Donáška', price:'5€/odvoz', duration:'Do 2 hodín', depositAmount:0,
+    city:'Žilina a okolie', address:'Žilina', phone:'+421 915 890 123',
+    description:'Rýchla donáška a rozvoz po Žiline a okolí. Nákupy, balíky, stahúvanie. Vlastné auto. K dispozícii aj víkendy.',
+    rating:4.6, ratingCount:38, isLocal:true, providerId:'lf8', active:true },
 ];
 
-// ============================================================
-// INIT
-// ============================================================
-document.addEventListener('DOMContentLoaded', async () => {
-  showLoading(true);
-
-  // Auth listener
-  FB.onAuth(async user => {
-    if (user) {
-      state.user = user;
-      state.userProfile = await FB.getUserProfile(user.uid);
-      if (!state.userProfile?.role) {
-        goTo('role-select');
-      } else {
-        goTo('home');
-        loadHomeData();
-      }
-    } else {
-      state.user = null;
-      state.userProfile = null;
-      goTo('splash');
-    }
-    showLoading(false);
-  });
-});
-
-// ============================================================
-// NAVIGÁCIA
-// ============================================================
-window.goTo = function(screen) {
-  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-  const el = document.getElementById(screen);
-  if (el) el.classList.add('active');
-  state.currentScreen = screen;
-  updateNav(screen);
-  window.scrollTo(0, 0);
+/* ---- STAV ---- */
+const S = {
+  user: null,
+  profile: null,
+  service: null,
+  allJobs: [],
+  catFilter: '',
+  searchQ: '',
+  bookSlot: null,
+  bookPay: 'card',
+  chatId: null,
+  chatUnsub: null,
+  ratingVal: 0,
+  ratingBookingId: null,
+  ratingCustomerId: null,
 };
 
-function updateNav(screen) {
-  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
-  const map = { home: 0, map: 1, chat: 2, profile: 3, dashboard: 3 };
-  const idx = map[screen];
-  if (idx !== undefined) {
-    document.querySelectorAll('.nav-item')[idx]?.classList.add('active');
-  }
+/* ---- UTILS ---- */
+const g = id => document.getElementById(id);
+const TS = firebase.firestore.FieldValue.serverTimestamp;
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+function fmtDate(s) {
+  if (!s) return '';
+  try { return new Date(s).toLocaleDateString('sk-SK', { day:'numeric', month:'long', year:'numeric' }); }
+  catch { return s; }
 }
-
-// ============================================================
-// AUTH
-// ============================================================
-window.loginWithGoogle = async function() {
-  try {
-    showLoading(true);
-    await FB.loginWithGoogle();
-  } catch(e) {
-    showLoading(false);
-    showToast('Prihlásenie zlyhalo. Skús znova.');
-  }
-};
-
-window.logout = async function() {
-  if (!confirm('Naozaj sa chceš odhlásiť?')) return;
-  await FB.logout();
-};
-
-window.setRole = async function(role) {
-  if (!state.user) return;
-  showLoading(true);
-  await FB.updateUserProfile(state.user.uid, { role });
-  state.userProfile = await FB.getUserProfile(state.user.uid);
-  showLoading(false);
-  goTo('home');
-  loadHomeData();
-};
-
-// ============================================================
-// HOME
-// ============================================================
-async function loadHomeData() {
-  renderHomeHeader();
-  renderCategories();
-  await loadServicesForHome();
-}
-
-function renderHomeHeader() {
-  const u = state.userProfile;
-  if (!u) return;
-  el('home-greeting').textContent = getGreeting();
-  el('home-name').textContent = u.name?.split(' ')[0] || 'Používateľ';
-  el('home-city').textContent = u.city || 'Žilina';
-}
-
-function getGreeting() {
-  const h = new Date().getHours();
-  if (h < 12) return 'Dobré ráno 👋';
-  if (h < 18) return 'Dobrý deň 👋';
-  return 'Dobrý večer 👋';
-}
-
-function renderCategories() {
-  const grid = el('cats-grid');
-  grid.innerHTML = CATEGORIES.map(c => `
-    <div class="cat-card card-clickable" onclick="browseCategory('${c.key}')">
-      <div class="cat-icon">${c.icon}</div>
-      <div class="cat-name">${c.label}</div>
-      <div class="cat-count text-slate text-sm" id="count-${c.key}">Načítavam…</div>
-    </div>
-  `).join('');
-}
-
-async function loadServicesForHome() {
-  try {
-    state.services = await FB.getAllServices(30);
-    renderServiceList(state.services, 'recent-jobs');
-    // Update category counts
-    CATEGORIES.forEach(c => {
-      const count = state.services.filter(s => s.category === c.key).length;
-      const cel = el(`count-${c.key}`);
-      if (cel) cel.textContent = count + (count === 1 ? ' ponuka' : count < 5 ? ' ponuky' : ' ponúk');
-    });
-  } catch(e) {
-    console.error(e);
-  }
-}
-
-function renderServiceList(services, containerId) {
-  const container = el(containerId);
-  if (!container) return;
-  if (!services.length) {
-    container.innerHTML = `<div class="text-center text-slate" style="padding:32px 0;">
-      Zatiaľ žiadne ponuky. Buď prvý! 🐝
-    </div>`;
-    return;
-  }
-  container.innerHTML = services.map(s => `
-    <div class="job-card card-clickable" onclick="showServiceDetail('${s.id}')">
-      <div class="job-icon-wrap">${getCategoryIcon(s.category)}</div>
-      <div class="job-info">
-        <div class="job-title truncate">${s.title}</div>
-        <div class="job-meta text-slate text-sm">${s.city || 'Žilina'} · ${s.providerName || ''}</div>
-        ${s.rating ? `<div class="stars text-xs">★ ${s.rating} (${s.ratingCount})</div>` : ''}
-      </div>
-      <div class="flex-col items-center gap-8">
-        <div class="job-price text-gold font-bold">${s.price || '?'}</div>
-        ${s.depositAmount ? `<div class="text-xs text-slate">záloha ${s.depositAmount}€</div>` : ''}
-      </div>
-    </div>
-  `).join('');
-}
-
-window.browseCategory = async function(categoryKey) {
-  const cat = CATEGORIES.find(c => c.key === categoryKey);
-  el('category-title').textContent = cat?.icon + ' ' + cat?.label;
-  goTo('category');
-
-  const container = el('category-jobs');
-  container.innerHTML = `<div class="text-center text-slate" style="padding:32px 0;"><div class="spinner" style="margin:0 auto;"></div></div>`;
-
-  try {
-    const services = await FB.getServicesByCategory(categoryKey);
-    renderServiceList(services, 'category-jobs');
-  } catch(e) {
-    container.innerHTML = `<p class="text-slate text-center" style="padding:24px;">Chyba pri načítaní.</p>`;
-  }
-};
-
-// ============================================================
-// SERVICE DETAIL
-// ============================================================
-window.showServiceDetail = async function(serviceId) {
-  showLoading(true);
-  try {
-    const s = await FB.getServiceById(serviceId);
-    if (!s) { showToast('Služba nenájdená.'); showLoading(false); return; }
-    state.currentService = s;
-    renderServiceDetail(s);
-    goTo('service-detail');
-  } catch(e) {
-    showToast('Chyba pri načítaní služby.');
-  }
-  showLoading(false);
-};
-
-function renderServiceDetail(s) {
-  el('sd-icon').textContent       = getCategoryIcon(s.category);
-  el('sd-title').textContent      = s.title;
-  el('sd-provider-name').textContent = s.providerName || 'Poskytovateľ';
-  el('sd-type').textContent       = (CATEGORIES.find(c=>c.key===s.category)?.label || '') + ' · ' + (s.city || 'Žilina');
-  el('sd-price').textContent      = s.price || 'Cena na dohodu';
-  el('sd-duration').textContent   = s.duration || 'Podľa dohody';
-  el('sd-deposit-val').textContent = s.depositAmount ? s.depositAmount + '€' : 'Bez zálohy';
-  el('sd-desc').textContent       = s.description || '';
-  el('sd-rating-val').textContent = s.rating ? `★ ${s.rating} (${s.ratingCount} hodnotení)` : 'Nové';
-
-  // Deposit info box
-  el('sd-deposit-box').style.display = s.depositAmount ? 'block' : 'none';
-  if (s.depositAmount) {
-    el('sd-deposit-amount').textContent = s.depositAmount + '€';
-  }
-
-  // Chat / Book buttons - hide book if own service
-  const isOwn = state.user?.uid === s.providerId;
-  el('btn-book').style.display = isOwn ? 'none' : 'block';
-  el('btn-chat').style.display = isOwn ? 'none' : 'block';
-
-  // Load reviews
-  loadServiceReviews(s.id);
-}
-
-async function loadServiceReviews(serviceId) {
-  try {
-    const reviews = await FB.getReviewsFor(serviceId);
-    const container = el('sd-reviews');
-    if (!reviews.length) {
-      container.innerHTML = '<p class="text-slate text-sm">Zatiaľ žiadne hodnotenia.</p>';
-      return;
-    }
-    container.innerHTML = reviews.map(r => `
-      <div class="card" style="margin-bottom:10px;">
-        <div class="flex items-center gap-10">
-          <div class="avatar" style="width:36px;height:36px;font-size:16px;">
-            ${r.reviewerPhoto ? `<img src="${r.reviewerPhoto}">` : '👤'}
-          </div>
-          <div>
-            <div class="font-600 text-sm">${r.reviewerName}</div>
-            <div class="stars text-xs">${'★'.repeat(r.rating)}${'☆'.repeat(5-r.rating)}</div>
-          </div>
-        </div>
-        ${r.comment ? `<p class="text-slate text-sm mt-8">${r.comment}</p>` : ''}
-      </div>
-    `).join('');
-  } catch(e) {}
-}
-
-// ============================================================
-// BOOKING FLOW
-// ============================================================
-window.startBooking = function() {
-  if (!state.user) { showToast('Najskôr sa prihlás.'); goTo('splash'); return; }
-  state.bookingStep = 1;
-  state.selectedSlot = null;
-  updateBookingSteps(1);
-  el('book-desc').value = '';
-  // Set min date to today
-  const today = new Date().toISOString().split('T')[0];
-  el('book-date').min = today;
-  el('book-date').value = today;
-  goTo('booking');
-};
-
-window.nextBookingStep = function(n) {
-  if (n === 2 && !state.selectedSlot) {
-    showToast('Vyber termín.');
-    return;
-  }
-  state.bookingStep = n;
-  updateBookingSteps(n);
-};
-
-function updateBookingSteps(n) {
-  document.querySelectorAll('.booking-step').forEach(s => s.classList.remove('active'));
-  el('bstep' + n)?.classList.add('active');
-
-  for (let i = 1; i <= 3; i++) {
-    const dot = el('step' + i);
-    if (!dot) continue;
-    dot.classList.remove('active', 'done');
-    if (i < n)      { dot.classList.add('done');   dot.textContent = '✓'; }
-    else if (i === n){ dot.classList.add('active'); dot.textContent = i; }
-    else              { dot.textContent = i; }
-  }
-  const labels = ['Termín a popis', 'Zabezpeka', 'Platba'];
-  el('step-label').textContent = labels[n - 1];
-
-  // Fill deposit step
-  if (n === 2) fillDepositStep();
-  if (n === 3) fillPaymentStep();
-}
-
-function fillDepositStep() {
-  const s = state.currentService;
-  const dep = s?.depositAmount || 0;
-  el('dep-amount').textContent = dep + '€';
-  el('dep-fee').textContent    = '1€';
-  el('dep-total').textContent  = (dep + 1) + '€';
-  el('dep-box').style.display  = dep ? 'block' : 'none';
-  el('dep-none-box').style.display = dep ? 'none' : 'block';
-}
-
-function fillPaymentStep() {
-  const s = state.currentService;
-  const dep = s?.depositAmount || 0;
-  el('pay-dep').textContent   = dep + '€';
-  el('pay-total').textContent = (dep + 1) + '€';
-}
-
-window.selectSlot = function(slotEl) {
-  document.querySelectorAll('.time-slot').forEach(s => s.classList.remove('selected'));
-  slotEl.classList.add('selected');
-  state.selectedSlot = slotEl.textContent;
-};
-
-window.selectPayment = function(el_) {
-  document.querySelectorAll('.payment-method').forEach(m => m.classList.remove('selected'));
-  el_.classList.add('selected');
-  state.selectedPayment = el_.dataset.method;
-};
-
-window.confirmBooking = async function() {
-  if (!state.user || !state.currentService) return;
-  showLoading(true);
-  try {
-    const s = state.currentService;
-    const bookingId = await FB.createBooking({
-      serviceId:    s.id,
-      serviceTitle: s.title,
-      providerId:   s.providerId,
-      providerName: s.providerName,
-      date:         el('book-date').value,
-      time:         state.selectedSlot,
-      description:  el('book-desc').value,
-      price:        s.priceValue || 0,
-      depositAmount: s.depositAmount || 0,
-      paymentMethod: state.selectedPayment,
-      city:         s.city,
-    });
-    state.currentBooking = bookingId;
-
-    // Init chat
-    const chatId = FB.getChatId(state.user.uid, s.providerId);
-    await FB.ensureChatMeta(chatId, state.user.uid, s.providerId, s.title);
-
-    goTo('booking-success');
-    el('succ-service').textContent = s.title;
-    el('succ-date').textContent    = formatDate(el('book-date').value) + ', ' + state.selectedSlot;
-    el('succ-dep').textContent     = (s.depositAmount || 0) + '€';
-    el('succ-total').textContent   = ((s.depositAmount || 0) + 1) + '€';
-  } catch(e) {
-    showToast('Chyba pri rezervácii. Skús znova.');
-    console.error(e);
-  }
-  showLoading(false);
-};
-
-// ============================================================
-// CHAT
-// ============================================================
-window.openChat = function(otherUid, otherName, otherPhoto, serviceTitle) {
-  if (!state.user) return;
-  state.currentChat = {
-    chatId:    FB.getChatId(state.user.uid, otherUid),
-    otherUid, otherName, otherPhoto, serviceTitle,
-  };
-  el('chat-title').textContent = otherName;
-  el('chat-input').value = '';
-  loadChat();
-  goTo('chat');
-};
-
-window.openChatFromDetail = function() {
-  const s = state.currentService;
-  if (!s) return;
-  openChat(s.providerId, s.providerName, s.providerPhoto, s.title);
-};
-
-async function loadChat() {
-  const { chatId, otherUid, serviceTitle } = state.currentChat;
-  await FB.ensureChatMeta(chatId, state.user.uid, otherUid, serviceTitle);
-
-  if (state.chatUnsubscribe) state.chatUnsubscribe();
-  state.chatUnsubscribe = FB.listenMessages(chatId, msgs => {
-    renderMessages(msgs);
-  });
-}
-
-function renderMessages(msgs) {
-  const container = el('chat-messages');
-  if (!msgs.length) {
-    container.innerHTML = `<div class="text-center text-slate text-sm" style="padding:40px 0;">
-      Začni konverzáciu! Pošli správu. 💬
-    </div>`;
-    return;
-  }
-  const myUid = state.user?.uid;
-  container.innerHTML = msgs.map(m => {
-    const isMe = m.senderId === myUid;
-    return `
-      <div class="msg-row ${isMe ? 'msg-mine' : 'msg-theirs'}">
-        ${!isMe ? `<div class="msg-avatar">${m.senderPhoto ? `<img src="${m.senderPhoto}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">` : '👤'}</div>` : ''}
-        <div class="msg-bubble ${isMe ? 'bubble-mine' : 'bubble-theirs'}">
-          <div class="msg-text">${escapeHtml(m.text)}</div>
-          <div class="msg-time">${formatTime(m.timestamp)}</div>
-        </div>
-      </div>
-    `;
-  }).join('');
-  container.scrollTop = container.scrollHeight;
-}
-
-window.sendChatMessage = async function() {
-  const input = el('chat-input');
-  const text  = input.value.trim();
-  if (!text || !state.currentChat) return;
-  input.value = '';
-  try {
-    await FB.sendMessage(state.currentChat.chatId, text);
-    await FB.updateChatMeta(state.currentChat.chatId, text, state.user.uid);
-  } catch(e) {
-    showToast('Správu sa nepodarilo odoslať.');
-  }
-};
-
-window.chatKeyDown = function(e) {
-  if (e.key === 'Enter' && !e.shiftKey) {
-    e.preventDefault();
-    sendChatMessage();
-  }
-};
-
-// ============================================================
-// MAPA
-// ============================================================
-window.initMapScreen = async function() {
-  showLoading(true);
-  try {
-    await Maps.loadGoogleMaps();
-    state.mapCenter = await Maps.getUserLocation();
-    await Maps.initMap('map-container', state.mapCenter);
-    showProvidersOnMap();
-    setupMapSearch();
-  } catch(e) {
-    el('map-container').innerHTML = `
-      <div style="display:flex;align-items:center;justify-content:center;height:100%;color:#64748b;flex-direction:column;gap:12px;">
-        <div style="font-size:48px;">🗺️</div>
-        <div>Mapa nie je dostupná.<br>Skontroluj API kľúč.</div>
-      </div>`;
-    console.error('Map error:', e);
-  }
-  showLoading(false);
-};
-
-async function showProvidersOnMap() {
-  // Služby z Firestore
-  const services = await FB.getAllServices(50);
-  Maps.showProvidersOnMap(services, s => {
-    state.currentService = s;
-  });
-  window._mapCardClick = (id) => showServiceDetail(id);
-}
-
-function setupMapSearch() {
-  const input = el('map-search');
-  if (!input || !window.google) return;
-  const autocomplete = new google.maps.places.Autocomplete(input, {
-    componentRestrictions: { country: 'sk' },
-    fields: ['geometry', 'name'],
-  });
-  autocomplete.addListener('place_changed', () => {
-    const place = autocomplete.getPlace();
-    if (place.geometry) {
-      state.mapCenter = {
-        lat: place.geometry.location.lat(),
-        lng: place.geometry.location.lng(),
-      };
-      Maps.initMap('map-container', state.mapCenter).then(() => showProvidersOnMap());
-    }
-  });
-}
-
-window.searchOnMap = async function(query) {
-  if (!query || !window.google) return;
-  showLoading(true);
-  try {
-    const results = await Maps.textSearchPlaces(query + ' Žilina', state.mapCenter);
-    Maps.clearMarkers();
-    Maps.showProvidersOnMap(results, null);
-  } catch(e) {}
-  showLoading(false);
-};
-
-// ============================================================
-// PROFIL & DASHBOARD
-// ============================================================
-window.loadProfile = async function() {
-  if (!state.user) return;
-  const u = state.userProfile;
-  if (!u) return;
-  el('prof-name').textContent   = u.name;
-  el('prof-email').textContent  = u.email;
-  el('prof-city').textContent   = u.city || 'Nenastavené';
-  el('prof-rating').textContent = u.rating ? `★ ${u.rating}` : 'Nové';
-  if (u.photo) {
-    el('prof-photo').innerHTML = `<img src="${u.photo}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">`;
-  }
-};
-
-window.saveCity = async function() {
-  const city = el('prof-city-input').value.trim();
-  if (!city) return;
-  await FB.updateUserProfile(state.user.uid, { city });
-  state.userProfile.city = city;
-  el('prof-city').textContent = city;
-  showToast('Mesto uložené ✓');
-};
-
-window.loadDashboard = async function() {
-  if (!state.user) return;
-  showLoading(true);
-  try {
-    const stats = await FB.getProviderStats(state.user.uid);
-    el('dash-total').textContent       = stats.total;
-    el('dash-completed').textContent   = stats.completed;
-    el('dash-earned').textContent      = stats.totalEarned + '€';
-    el('dash-rating').textContent      = stats.avgRating || '—';
-    el('dash-success').textContent     = stats.successRate + '%';
-    el('dash-pending').textContent     = stats.pending;
-
-    const bookings = await FB.getProviderBookings(state.user.uid);
-    renderDashboardBookings(bookings);
-  } catch(e) {}
-  showLoading(false);
-};
-
-function renderDashboardBookings(bookings) {
-  const container = el('dash-bookings');
-  if (!bookings.length) {
-    container.innerHTML = '<p class="text-slate text-sm text-center" style="padding:24px 0;">Zatiaľ žiadne zákazky.</p>';
-    return;
-  }
-  container.innerHTML = bookings.map(b => `
-    <div class="card" style="margin-bottom:10px;">
-      <div class="flex justify-between items-center">
-        <div>
-          <div class="font-600">${b.serviceTitle}</div>
-          <div class="text-slate text-sm mt-8">${b.customerName} · ${formatDate(b.date)}</div>
-        </div>
-        <div>${statusBadge(b.status)}</div>
-      </div>
-      ${b.status === 'confirmed' ? `
-        <button class="btn-primary" style="margin-top:12px;padding:10px;font-size:13px;"
-          onclick="completeBooking('${b.id}','${b.customerId}')">
-          ✅ Označiť ako dokončené
-        </button>` : ''}
-    </div>
-  `).join('');
-}
-
-window.completeBooking = function(bookingId, customerId) {
-  state.currentBooking = { bookingId, customerId };
-  el('rating-booking-id').value  = bookingId;
-  el('rating-customer-id').value = customerId;
-  document.querySelectorAll('.star-btn').forEach(s => { s.classList.remove('active'); });
-  el('rating-comment').value = '';
-  goTo('rating-screen');
-};
-
-let selectedRating = 0;
-window.setRating = function(n) {
-  selectedRating = n;
-  document.querySelectorAll('.star-btn').forEach((s, i) => {
-    s.classList.toggle('active', i < n);
-  });
-};
-
-window.submitRating = async function() {
-  if (!selectedRating) { showToast('Vyber hodnotenie.'); return; }
-  const bookingId  = el('rating-booking-id').value;
-  const customerId = el('rating-customer-id').value;
-  const comment    = el('rating-comment').value.trim();
-  showLoading(true);
-  try {
-    await FB.confirmBookingComplete(bookingId, customerId, selectedRating, comment);
-    await FB.addReview(customerId, bookingId, selectedRating, comment);
-    showToast('Zákazka dokončená! Záloha bola vrátená zákazníkovi. ✓');
-    goTo('dashboard');
-    loadDashboard();
-  } catch(e) {
-    showToast('Chyba. Skús znova.');
-  }
-  showLoading(false);
-};
-
-// ============================================================
-// PRIDANIE NOVEJ PONUKY
-// ============================================================
-window.renderAddCategoryOptions = function() {
-  const sel = el('add-category');
-  sel.innerHTML = CATEGORIES.map(c =>
-    `<option value="${c.key}">${c.icon} ${c.label}</option>`
-  ).join('');
-};
-
-window.submitNewService = async function() {
-  const title       = el('add-title').value.trim();
-  const category    = el('add-category').value;
-  const price       = el('add-price').value.trim();
-  const duration    = el('add-duration').value.trim();
-  const description = el('add-description').value.trim();
-  const city        = el('add-city').value.trim() || state.userProfile?.city || 'Žilina';
-  const depositAmt  = parseInt(el('add-deposit').value) || 0;
-  const hasDeposit  = el('add-has-deposit').checked;
-
-  if (!title || !price) { showToast('Vyplň aspoň názov a cenu.'); return; }
-
-  showLoading(true);
-  try {
-    await FB.createService({
-      title, category, price, duration, description, city,
-      depositAmount: hasDeposit ? depositAmt : 0,
-      priceValue:    parseFloat(price.replace(/[^0-9.]/g, '')) || 0,
-    });
-    showToast('Ponuka pridaná! 🐝');
-    goTo('dashboard');
-    loadDashboard();
-  } catch(e) {
-    showToast('Chyba pri pridávaní. Skús znova.');
-    console.error(e);
-  }
-  showLoading(false);
-};
-
-window.toggleDepositInput = function() {
-  el('deposit-input-wrap').style.display =
-    el('add-has-deposit').checked ? 'block' : 'none';
-};
-
-// ============================================================
-// UTILITY
-// ============================================================
-function el(id) { return document.getElementById(id); }
-
-function showLoading(show) {
-  const ov = el('loading-overlay');
-  if (ov) ov.style.display = show ? 'flex' : 'none';
+function fmtTime(ts) {
+  if (!ts) return '';
+  try { return new Date(ts).toLocaleTimeString('sk-SK', { hour:'2-digit', minute:'2-digit' }); }
+  catch { return ''; }
 }
 
 let toastTimer;
-window.showToast = function(msg) {
-  const t = el('toast');
-  if (!t) return;
+function toast(msg, isErr = false) {
+  const t = g('toast');
   t.textContent = msg;
-  t.classList.add('show');
+  t.className = 'show' + (isErr ? ' err' : '');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
+  toastTimer = setTimeout(() => { t.className = ''; }, 3500);
+}
+
+function showLoad(text = '') {
+  g('loading').style.display = 'flex';
+  const lt = g('loading-text');
+  if (lt) lt.textContent = text;
+}
+function hideLoad() { g('loading').style.display = 'none'; }
+
+function goTo(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  const sc = g(id);
+  if (sc) sc.classList.add('active');
+  window.scrollTo(0, 0);
+  // Side effects
+  if (id === 'chats-list') loadChatsList();
+  if (id === 'browse') applyFilters();
+}
+window.goTo = goTo;
+
+function stBadge(s) {
+  const map = {
+    pending:   '<span class="badge badge-gold">⏳ Čaká</span>',
+    confirmed: '<span class="badge badge-ok">✓ Potvrdené</span>',
+    completed: '<span class="badge badge-ok">✓ Hotovo</span>',
+    cancelled: '<span class="badge badge-err">✕ Zrušené</span>',
+  };
+  return map[s] || `<span class="badge badge-blue">${s}</span>`;
+}
+
+/* ============================================================
+   AUTH
+   ============================================================ */
+auth.onAuthStateChanged(async user => {
+  if (user) {
+    S.user = user;
+    showLoad('Načítavam profil…');
+    S.profile = await ensureProfile(user);
+    hideLoad();
+    if (!S.profile.role) { goTo('role'); }
+    else { goTo('home'); initHome(); }
+  } else {
+    S.user = null; S.profile = null;
+    hideLoad();
+    goTo('splash');
+  }
+});
+
+async function ensureProfile(user) {
+  const ref = db.collection('users').doc(user.uid);
+  const snap = await ref.get();
+  if (!snap.exists) {
+    const data = {
+      uid: user.uid, name: user.displayName || 'Používateľ',
+      email: user.email, photo: user.photoURL || null,
+      role: null, city: 'Žilina',
+      rating: 0, ratingCount: 0,
+      createdAt: TS(),
+    };
+    await ref.set(data);
+    return data;
+  }
+  return snap.data();
+}
+
+window.loginGoogle = async function () {
+  showLoad('Prihlasovanie…');
+  try {
+    const p = new firebase.auth.GoogleAuthProvider();
+    p.setCustomParameters({ prompt: 'select_account' });
+    await auth.signInWithPopup(p);
+  } catch (e) {
+    hideLoad();
+    toast('Prihlásenie zlyhalo: ' + e.message, true);
+  }
 };
 
-function getCategoryIcon(key) {
-  const icons = {
-    sewing: '🧵', cleaning: '🧹', digging: '⛏️',
-    delivery: '🚗', garden: '🌿', repair: '🔧',
-    painting: '🎨', moving: '📦',
+window.doLogout = async function () {
+  if (!confirm('Odhlásiť sa?')) return;
+  await auth.signOut();
+};
+
+window.setRole = async function (role) {
+  showLoad('Ukladám…');
+  await db.collection('users').doc(S.user.uid).update({ role });
+  S.profile.role = role;
+  hideLoad();
+  goTo('home');
+  initHome();
+};
+
+/* ============================================================
+   HOME
+   ============================================================ */
+function initHome() {
+  const h = new Date().getHours();
+  g('h-greet').textContent = h < 12 ? 'Dobré ráno 👋' : h < 18 ? 'Dobrý deň 👋' : 'Dobrý večer 👋';
+  g('h-name').textContent  = (S.profile?.name || '').split(' ')[0] || 'Používateľ';
+  g('h-city').textContent  = S.profile?.city || 'Žilina';
+  renderCats();
+  loadAllJobs();
+}
+
+function renderCats() {
+  const keys = ['sewing','cleaning','digging','delivery','garden','repair','painting','moving'];
+  g('cats-grid').innerHTML = keys.map(k => `
+    <div class="cat-c" onclick="browseBy('${k}')">
+      <span class="cat-icon">${CATS[k].icon}</span>
+      <div class="sb" style="font-size:14px">${CATS[k].label}</div>
+      <div class="ts sm" id="cc-${k}" style="margin-top:3px">…</div>
+    </div>`).join('');
+}
+
+async function loadAllJobs() {
+  g('home-jobs').innerHTML = `<div class="empty"><div class="spin" style="margin:0 auto 12px"></div>Načítavam ponuky…</div>`;
+  try {
+    const snap = await db.collection('services')
+      .where('active', '==', true)
+      .orderBy('createdAt', 'desc')
+      .limit(60).get();
+    const fbJobs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    S.allJobs = [...fbJobs, ...LOCAL_FIRMS];
+  } catch (e) {
+    console.warn('Firestore load failed, using local only:', e.message);
+    S.allJobs = [...LOCAL_FIRMS];
+  }
+  renderJobList(S.allJobs, 'home-jobs');
+  // category counts
+  Object.keys(CATS).forEach(k => {
+    const el = g('cc-' + k);
+    if (!el) return;
+    const cnt = S.allJobs.filter(j => j.category === k).length;
+    el.textContent = cnt + (cnt === 1 ? ' ponuka' : cnt < 5 ? ' ponuky' : ' ponúk');
+  });
+}
+
+function renderJobList(jobs, containerId) {
+  const el = g(containerId);
+  if (!el) return;
+  if (!jobs.length) {
+    el.innerHTML = `<div class="empty">
+      <div class="empty-icon">🐝</div>
+      <div class="empty-text">Žiadne ponuky nenájdené.</div>
+      <button class="btn btn-sm" style="width:auto;margin-top:16px" onclick="goTo('add-service')">➕ Pridaj prvú ponuku</button>
+    </div>`;
+    return;
+  }
+  el.innerHTML = jobs.map(j => {
+    const cat = CATS[j.category] || CATS.other;
+    return `<div class="jcard" onclick="showDetail('${j.id}')">
+      <div class="j-ico">${cat.icon}</div>
+      <div style="flex:1;min-width:0">
+        <div class="j-title">${esc(j.title)}</div>
+        <div class="j-meta">📍 ${esc(j.city || 'Žilina')} · ${j.incognito ? '🕵️ Inkognito' : esc(j.providerName || '')}</div>
+        ${j.rating ? `<div style="color:var(--gold);font-size:12px;margin-top:2px">★ ${j.rating} (${j.ratingCount})</div>` : ''}
+      </div>
+      <div style="text-align:right;flex-shrink:0;margin-left:8px">
+        <div class="j-price">${esc(j.price || '?')}</div>
+        ${j.depositAmount ? `<div class="xs ts">záloha ${j.depositAmount}€</div>` : ''}
+        ${j.isLocal ? '<div class="xs tok mt8">✓ overená</div>' : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+/* ============================================================
+   BROWSE / FILTER
+   ============================================================ */
+window.browseBy = function (cat) {
+  S.catFilter = cat;
+  document.querySelectorAll('.fpill').forEach(p => p.classList.remove('active'));
+  const pill = document.querySelector(`.fpill[data-cat="${cat}"]`);
+  if (pill) pill.classList.add('active');
+  goTo('browse');
+};
+
+window.filterCat = function (el, cat) {
+  S.catFilter = cat;
+  document.querySelectorAll('.fpill').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  applyFilters();
+};
+
+window.filterJobs = function () {
+  S.searchQ = g('search-input').value.toLowerCase().trim();
+  applyFilters();
+};
+
+function applyFilters() {
+  let jobs = [...S.allJobs];
+  if (S.catFilter) jobs = jobs.filter(j => j.category === S.catFilter);
+  if (S.searchQ)   jobs = jobs.filter(j =>
+    (j.title || '').toLowerCase().includes(S.searchQ) ||
+    (j.description || '').toLowerCase().includes(S.searchQ) ||
+    (j.city || '').toLowerCase().includes(S.searchQ) ||
+    (j.providerName || '').toLowerCase().includes(S.searchQ)
+  );
+  renderJobList(jobs, 'browse-jobs');
+}
+
+/* ============================================================
+   SERVICE DETAIL
+   ============================================================ */
+window.showDetail = async function (id) {
+  showLoad('Načítavam detail…');
+  let job = S.allJobs.find(j => j.id === id);
+  if (!job) {
+    try {
+      const d = await db.collection('services').doc(id).get();
+      if (d.exists) job = { id: d.id, ...d.data() };
+    } catch (e) {}
+  }
+  if (!job) { hideLoad(); toast('Ponuka nenájdená.', true); return; }
+  S.service = job;
+
+  const cat = CATS[job.category] || CATS.other;
+  g('d-icon').textContent = cat.icon;
+  g('d-title').textContent = job.title;
+  g('d-sub').textContent   = cat.label + ' · ' + (job.city || 'Žilina');
+  g('d-prov').textContent  = job.incognito ? '🕵️ Inkognito' : (job.providerName || 'Poskytovateľ');
+  g('d-rating').textContent = job.rating ? `★ ${job.rating} (${job.ratingCount} hodnotení)` : 'Nové';
+  g('d-source').innerHTML  = job.isLocal
+    ? '<span class="badge badge-ok">✓ Overená lokálna firma</span>'
+    : '<span class="badge badge-blue">Používateľ platformy</span>';
+  g('d-price').textContent = job.price || 'Na dohodu';
+  g('d-dur').textContent   = job.duration || 'Podľa dohody';
+  g('d-dep').textContent   = job.depositAmount ? job.depositAmount + '€' : 'Bez zálohy';
+  g('d-city-v').textContent = job.city || 'Žilina';
+  g('d-desc').textContent  = job.description || '';
+
+  // Deposit box
+  g('d-dep-box').style.display = job.depositAmount ? 'block' : 'none';
+  if (job.depositAmount) g('d-dep-amt').textContent = job.depositAmount + '€';
+
+  // Contact
+  const hasContact = job.address || job.phone;
+  g('d-contact-sec').style.display = hasContact ? 'block' : 'none';
+  if (hasContact) {
+    g('d-contact').innerHTML = [
+      job.address ? `📍 ${esc(job.address)}` : '',
+      job.phone   ? `📞 <a href="tel:${job.phone}" style="color:var(--goldf)">${esc(job.phone)}</a>` : '',
+    ].filter(Boolean).join('<br>');
+  }
+
+  // Buttons
+  const isOwn    = S.user?.uid === job.providerId;
+  const isLocal  = !!job.isLocal;
+  const showChat = !isOwn && !isLocal;
+  g('d-chat-btn').style.display  = showChat ? 'flex' : 'none';
+  g('d-chat-bot').style.display  = showChat ? 'flex' : 'none';
+  g('d-book-btn').textContent    = isLocal ? '📞 Kontaktovať' : (isOwn ? '✏️ Moja ponuka' : 'Rezervovať termín');
+  if (isLocal) {
+    g('d-book-btn').onclick = () => { if (job.phone) window.location.href = 'tel:' + job.phone; };
+  } else if (isOwn) {
+    g('d-book-btn').onclick = () => toast('Toto je tvoja vlastná ponuka.');
+  } else {
+    g('d-book-btn').onclick = startBooking;
+  }
+
+  // Reviews
+  try {
+    const rv = await db.collection('reviews')
+      .where('targetId', '==', id).orderBy('createdAt', 'desc').limit(5).get();
+    g('d-reviews').innerHTML = rv.empty
+      ? '<div class="ts sm">Zatiaľ žiadne hodnotenia.</div>'
+      : rv.docs.map(r => {
+          const d = r.data();
+          return `<div class="card" style="margin-bottom:10px">
+            <div class="flex ac g10">
+              <div class="av" style="width:36px;height:36px;font-size:16px">${d.reviewerPhoto ? `<img src="${esc(d.reviewerPhoto)}">` : '👤'}</div>
+              <div>
+                <div class="sb sm">${esc(d.reviewerName || 'Anonym')}</div>
+                <div style="color:var(--gold);font-size:12px">${'★'.repeat(d.rating || 0)}${'☆'.repeat(5 - (d.rating || 0))}</div>
+              </div>
+            </div>
+            ${d.comment ? `<p class="ts sm mt8">${esc(d.comment)}</p>` : ''}
+          </div>`;
+        }).join('');
+  } catch {
+    g('d-reviews').innerHTML = '<div class="ts sm">Hodnotenia sa nedali načítať.</div>';
+  }
+
+  hideLoad();
+  goTo('sdetail');
+};
+
+/* ============================================================
+   BOOKING
+   ============================================================ */
+function startBooking() {
+  if (!S.user) { toast('Najskôr sa prihlás.'); goTo('splash'); return; }
+  if (!S.service) return;
+  S.bookSlot = null;
+  S.bookPay  = 'card';
+  g('b-date').min   = new Date().toISOString().split('T')[0];
+  g('b-date').value = new Date().toISOString().split('T')[0];
+  g('b-desc').value = '';
+  document.querySelectorAll('.ts').forEach(t => t.classList.remove('sel'));
+  document.querySelectorAll('.pm').forEach(m => {
+    m.classList.toggle('sel', m.dataset.m === 'card');
+  });
+  gotoStep(1);
+  goTo('booking');
+}
+window.startBooking = startBooking;
+
+function gotoStep(n) {
+  document.querySelectorAll('.bstep').forEach(s => s.classList.remove('active'));
+  g('bs' + n)?.classList.add('active');
+  for (let i = 1; i <= 3; i++) {
+    const d = g('s' + i);
+    if (!d) continue;
+    d.classList.remove('active', 'done');
+    if      (i < n)  { d.classList.add('done');   d.textContent = '✓'; }
+    else if (i === n){ d.classList.add('active');  d.textContent = i; }
+    else               { d.textContent = i; }
+  }
+  g('s-label').textContent = ['Termín a popis', 'Zabezpeka', 'Platba'][n - 1];
+  if (n === 2) fillDepStep();
+  if (n === 3) fillPayStep();
+}
+
+function fillDepStep() {
+  const dep = S.service?.depositAmount || 0;
+  g('bs2-dep').style.display   = dep ? 'block' : 'none';
+  g('bs2-nodep').style.display = dep ? 'none'  : 'block';
+  if (dep) {
+    g('b-dep-v').textContent = dep + '€';
+    g('b-tot-v').textContent = (dep + 1) + '€';
+  }
+}
+function fillPayStep() {
+  const dep = S.service?.depositAmount || 0;
+  g('p-dep').textContent = dep + '€';
+  g('p-tot').textContent = (dep + 1) + '€';
+}
+
+window.nextStep = function (n) {
+  if (n === 2 && !S.bookSlot) { toast('Vyber čas termínu.'); return; }
+  gotoStep(n);
+};
+
+window.selSlot = function (el) {
+  document.querySelectorAll('.ts').forEach(t => t.classList.remove('sel'));
+  el.classList.add('sel');
+  S.bookSlot = el.textContent.trim();
+};
+
+window.selPay = function (el) {
+  document.querySelectorAll('.pm').forEach(m => m.classList.remove('sel'));
+  el.classList.add('sel');
+  S.bookPay = el.dataset.m;
+};
+
+window.confirmBooking = async function () {
+  const btn = g('confirm-book-btn');
+  if (btn) btn.disabled = true;
+  showLoad('Vytváram rezerváciu…');
+  try {
+    const dep = S.service.depositAmount || 0;
+    await db.collection('bookings').add({
+      serviceId:     S.service.id,
+      serviceTitle:  S.service.title,
+      providerId:    S.service.providerId,
+      providerName:  S.service.incognito ? 'Inkognito' : (S.service.providerName || ''),
+      customerId:    S.user.uid,
+      customerName:  S.user.displayName,
+      customerPhoto: S.user.photoURL || null,
+      date:          g('b-date').value,
+      time:          S.bookSlot,
+      description:   g('b-desc').value.trim(),
+      depositAmount: dep,
+      platformFee:   1,
+      paymentMethod: S.bookPay,
+      status:        'pending',
+      city:          S.service.city || 'Žilina',
+      createdAt:     TS(),
+    });
+
+    // Init chat meta
+    if (!S.service.isLocal) {
+      const cid = [S.user.uid, S.service.providerId].sort().join('_');
+      await db.collection('chatMeta').doc(cid).set({
+        participants:  [S.user.uid, S.service.providerId],
+        serviceTitle:  S.service.title,
+        lastMessage:   '',
+        lastMessageAt: TS(),
+      }, { merge: true });
+    }
+
+    g('suc-s').textContent   = S.service.title;
+    g('suc-d').textContent   = fmtDate(g('b-date').value) + ', ' + S.bookSlot;
+    g('suc-dep').textContent = dep ? dep + '€ (bude vrátená)' : 'Bez zálohy';
+    g('suc-t').textContent   = (dep + 1) + '€';
+    hideLoad();
+    goTo('bsuccess');
+  } catch (e) {
+    hideLoad();
+    toast('Chyba: ' + e.message, true);
+    console.error(e);
+  }
+  if (btn) btn.disabled = false;
+};
+
+/* ============================================================
+   CHAT
+   ============================================================ */
+window.openChatFromDetail = function () {
+  if (!S.service || !S.user) return;
+  const s = S.service;
+  openChat(s.providerId, s.incognito ? 'Poskytovateľ' : (s.providerName || 'Chat'), s.title);
+};
+
+function openChat(uid2, name, serviceTitle) {
+  if (!S.user || !uid2) return;
+  const cid = [S.user.uid, uid2].sort().join('_');
+  S.chatId = cid;
+
+  g('chat-title').textContent = name || 'Chat';
+  g('chat-in').value = '';
+  g('chat-msgs').innerHTML = '<div class="empty"><div class="spin" style="margin:0 auto"></div></div>';
+
+  if (S.chatUnsub) { S.chatUnsub(); S.chatUnsub = null; }
+
+  const ref = rtdb.ref('chats/' + cid + '/messages');
+  const handler = snap => {
+    const msgs = [];
+    snap.forEach(c => msgs.push({ id: c.key, ...c.val() }));
+    renderMsgs(msgs);
   };
-  return icons[key] || '📋';
+  ref.on('value', handler);
+  S.chatUnsub = () => ref.off('value', handler);
+
+  db.collection('chatMeta').doc(cid).set({
+    participants: [S.user.uid, uid2],
+    serviceTitle: serviceTitle || '',
+    lastMessage:  '',
+    lastMessageAt: TS(),
+  }, { merge: true });
+
+  goTo('chat');
+}
+window.openChat = openChat;
+
+function renderMsgs(msgs) {
+  const c = g('chat-msgs');
+  if (!msgs.length) {
+    c.innerHTML = '<div class="empty ts sm" style="padding:40px 0">Začni konverzáciu! 💬</div>';
+    return;
+  }
+  const me = S.user?.uid;
+  c.innerHTML = msgs.map(m => {
+    const mine = m.senderId === me;
+    return `<div class="msg-row ${mine ? 'msg-mine' : ''}">
+      ${!mine ? `<div class="msg-av">${m.senderPhoto ? `<img src="${esc(m.senderPhoto)}" style="width:100%;height:100%;border-radius:50%;object-fit:cover">` : '👤'}</div>` : ''}
+      <div class="bub ${mine ? 'bub-m' : 'bub-t'}">
+        <div>${esc(m.text)}</div>
+        <div class="msg-time">${fmtTime(m.timestamp)}</div>
+      </div>
+    </div>`;
+  }).join('');
+  c.scrollTop = c.scrollHeight;
 }
 
-function statusBadge(status) {
-  const map = {
-    pending:   '<span class="badge-gold">Čaká</span>',
-    confirmed: '<span class="badge-success">Potvrdené</span>',
-    completed: '<span class="badge-success">Hotovo</span>',
-    cancelled: '<span class="badge-danger">Zrušené</span>',
-  };
-  return map[status] || status;
+window.sendMsg = async function () {
+  const txt = g('chat-in').value.trim();
+  if (!txt || !S.chatId) return;
+  g('chat-in').value = '';
+  try {
+    await rtdb.ref('chats/' + S.chatId + '/messages').push({
+      text:        txt,
+      senderId:    S.user.uid,
+      senderName:  S.user.displayName,
+      senderPhoto: S.user.photoURL || null,
+      timestamp:   Date.now(),
+    });
+    await db.collection('chatMeta').doc(S.chatId).update({
+      lastMessage:   txt.substring(0, 60),
+      lastMessageAt: TS(),
+    });
+  } catch (e) {
+    toast('Správu sa nepodarilo odoslať.', true);
+  }
+};
+
+window.chatKey = function (e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMsg(); }
+};
+
+async function loadChatsList() {
+  if (!S.user) return;
+  const c = g('chats-list');
+  c.innerHTML = '<div class="empty"><div class="spin" style="margin:0 auto 12px"></div>Načítavam…</div>';
+  try {
+    const snap = await db.collection('chatMeta')
+      .where('participants', 'array-contains', S.user.uid)
+      .orderBy('lastMessageAt', 'desc').get();
+    if (snap.empty) {
+      c.innerHTML = '<div class="empty"><div class="empty-icon">💬</div><div class="empty-text">Zatiaľ žiadne konverzácie.<br>Rezervuj službu a začni chatovať!</div></div>';
+      return;
+    }
+    c.innerHTML = snap.docs.map(d => {
+      const data = d.data();
+      const other = (data.participants || []).find(p => p !== S.user.uid) || '';
+      return `<div class="jcard" onclick="openChat('${other}','${esc(data.serviceTitle || 'Chat')}','${esc(data.serviceTitle || '')}')">
+        <div class="j-ico" style="background:rgba(245,158,11,.1);font-size:28px">💬</div>
+        <div style="flex:1;min-width:0">
+          <div class="j-title">${esc(data.serviceTitle || 'Konverzácia')}</div>
+          <div class="j-meta">${esc(data.lastMessage || 'Bez správ')}</div>
+        </div>
+      </div>`;
+    }).join('');
+  } catch (e) {
+    c.innerHTML = '<div class="ts sm tc" style="padding:24px">Chyba pri načítaní.</div>';
+  }
 }
 
-function formatDate(dateStr) {
-  if (!dateStr) return '';
-  const d = new Date(dateStr);
-  return d.toLocaleDateString('sk-SK', { day: 'numeric', month: 'long', year: 'numeric' });
-}
+/* ============================================================
+   PROFIL
+   ============================================================ */
+window.loadProfile = async function () {
+  if (!S.user) return;
+  S.profile = (await db.collection('users').doc(S.user.uid).get()).data() || S.profile;
+  g('p-av').innerHTML = S.user.photoURL
+    ? `<img src="${esc(S.user.photoURL)}" style="width:100%;height:100%;object-fit:cover">`
+    : '👤';
+  g('p-name').textContent  = S.user.displayName || 'Používateľ';
+  g('p-email').textContent = S.user.email || '';
+  g('p-city-i').value      = S.profile?.city || '';
+  g('p-city').textContent  = S.profile?.city || 'Nenastavené';
+};
 
-function formatTime(ts) {
-  if (!ts) return '';
-  return new Date(ts).toLocaleTimeString('sk-SK', { hour: '2-digit', minute: '2-digit' });
-}
+window.saveCity = async function () {
+  const city = g('p-city-i').value.trim();
+  if (!city) { toast('Zadaj mesto.'); return; }
+  await db.collection('users').doc(S.user.uid).update({ city });
+  S.profile.city = city;
+  g('p-city').textContent = city;
+  const hc = g('h-city'); if (hc) hc.textContent = city;
+  toast('Mesto uložené ✓');
+};
 
-function escapeHtml(str) {
-  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+/* ============================================================
+   DASHBOARD
+   ============================================================ */
+window.loadDash = async function () {
+  if (!S.user) return;
+  showLoad('Načítavam dashboard…');
+  try {
+    const [bSnap, sSnap] = await Promise.all([
+      db.collection('bookings').where('providerId', '==', S.user.uid).orderBy('createdAt', 'desc').get(),
+      db.collection('services').where('providerId', '==', S.user.uid).orderBy('createdAt', 'desc').get(),
+    ]);
+
+    const bookings = bSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const done     = bookings.filter(b => b.status === 'completed');
+    const earned   = done.reduce((s, b) => s + (b.depositAmount || 0), 0);
+
+    g('d-total').textContent = bookings.length;
+    g('d-done').textContent  = done.length;
+    g('d-earn').textContent  = earned + '€';
+    g('d-rat').textContent   = S.profile?.rating ? `★ ${S.profile.rating}` : '—';
+
+    // Bookings list
+    g('d-bookings').innerHTML = bookings.length
+      ? bookings.map(b => `
+          <div class="card" style="margin-bottom:10px">
+            <div class="flex jb ac">
+              <div style="flex:1;min-width:0">
+                <div class="sb trunc">${esc(b.serviceTitle)}</div>
+                <div class="ts sm mt8">${esc(b.customerName || '')} · ${fmtDate(b.date)} ${b.time || ''}</div>
+              </div>
+              <div style="margin-left:10px">${stBadge(b.status)}</div>
+            </div>
+            ${b.status === 'pending' ? `
+              <div class="flex g10" style="margin-top:12px">
+                <button class="btn btn-sm" style="flex:1" onclick="completeBook('${b.id}','${b.customerId}')">✅ Dokončené</button>
+                <button class="btn2 btn-sm" style="flex:1" onclick="cancelBook('${b.id}')">✕ Zrušiť</button>
+              </div>` : ''}
+          </div>`).join('')
+      : '<div class="ts sm tc" style="padding:24px 0">Zatiaľ žiadne zákazky.</div>';
+
+    // Services list
+    const svcs = sSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    g('d-services').innerHTML = svcs.length
+      ? svcs.map(s => {
+          const cat = CATS[s.category] || CATS.other;
+          return `<div class="card" style="margin-bottom:10px">
+            <div class="flex jb ac">
+              <div style="flex:1;min-width:0">
+                <div class="sb trunc">${cat.icon} ${esc(s.title)}</div>
+                <div class="ts sm mt8">${cat.label} · ${esc(s.price || '')}</div>
+              </div>
+              <div class="badge ${s.active ? 'badge-ok' : 'badge-err'}" style="margin-left:10px">${s.active ? 'Aktívna' : 'Neaktívna'}</div>
+            </div>
+            <div class="flex g10" style="margin-top:12px">
+              <button class="btn2 btn-sm" style="flex:1" onclick="toggleSvc('${s.id}',${!!s.active})">${s.active ? 'Deaktivovať' : 'Aktivovať'}</button>
+              <button class="btn btn-danger btn-sm" style="flex:1" onclick="deleteSvc('${s.id}')">Odstrániť</button>
+            </div>
+          </div>`;
+        }).join('')
+      : '<div class="ts sm tc" style="padding:16px 0">Žiadne ponuky.</div>';
+  } catch (e) {
+    toast('Chyba pri načítaní: ' + e.message, true);
+    console.error(e);
+  }
+  hideLoad();
+};
+
+window.cancelBook = async function (bid) {
+  if (!confirm('Zrušiť zákazku?')) return;
+  await db.collection('bookings').doc(bid).update({ status: 'cancelled' });
+  toast('Zákazka zrušená.');
+  loadDash();
+};
+
+window.toggleSvc = async function (id, active) {
+  await db.collection('services').doc(id).update({ active: !active });
+  toast(active ? 'Ponuka deaktivovaná.' : 'Ponuka aktivovaná. ✓');
+  loadDash();
+  loadAllJobs();
+};
+
+window.deleteSvc = async function (id) {
+  if (!confirm('Natrvalo odstrániť ponuku?')) return;
+  await db.collection('services').doc(id).delete();
+  toast('Ponuka odstránená.');
+  loadDash();
+  loadAllJobs();
+};
+
+window.completeBook = function (bid, cid) {
+  S.ratingBookingId  = bid;
+  S.ratingCustomerId = cid;
+  S.ratingVal = 0;
+  document.querySelectorAll('.star-b').forEach(s => { s.classList.remove('active'); s.textContent = '☆'; });
+  g('r-comment').value = '';
+  goTo('rating');
+};
+
+window.setR = function (n) {
+  S.ratingVal = n;
+  document.querySelectorAll('.star-b').forEach((s, i) => {
+    s.classList.toggle('active', i < n);
+    s.textContent = i < n ? '★' : '☆';
+  });
+};
+
+window.submitRating = async function () {
+  if (!S.ratingVal) { toast('Vyber hodnotenie (1–5 hviezd).'); return; }
+  showLoad('Ukladám…');
+  try {
+    const bid = S.ratingBookingId;
+    const cid = S.ratingCustomerId;
+    await db.collection('bookings').doc(bid).update({
+      status: 'completed',
+      providerRating: S.ratingVal,
+      completedAt: TS(),
+    });
+    await db.collection('reviews').add({
+      targetId:      cid,
+      bookingId:     bid,
+      reviewerId:    S.user.uid,
+      reviewerName:  S.user.displayName,
+      reviewerPhoto: S.user.photoURL || null,
+      rating:        S.ratingVal,
+      comment:       g('r-comment').value.trim(),
+      createdAt:     TS(),
+    });
+    // Update customer rating
+    try {
+      const uSnap = await db.collection('users').doc(cid).get();
+      if (uSnap.exists) {
+        const u = uSnap.data();
+        const nc = (u.ratingCount || 0) + 1;
+        const nr = ((u.rating || 0) * (nc - 1) + S.ratingVal) / nc;
+        await db.collection('users').doc(cid).update({
+          rating: Math.round(nr * 10) / 10, ratingCount: nc,
+        });
+      }
+    } catch {}
+    hideLoad();
+    toast('Zákazka dokončená! Záloha vrátená zákazníkovi. ✓');
+    goTo('dashboard');
+    loadDash();
+  } catch (e) {
+    hideLoad();
+    toast('Chyba: ' + e.message, true);
+  }
+};
+
+/* ============================================================
+   PRIDANIE PONUKY
+   ============================================================ */
+window.togDep = function () {
+  g('dep-wrap').style.display = g('a-has-dep').checked ? 'block' : 'none';
+};
+
+window.submitService = async function () {
+  // Validácia
+  const title = g('a-title').value.trim();
+  const price = g('a-price').value.trim();
+  const category = g('a-cat').value;
+
+  g('a-title').classList.toggle('err', !title);
+  g('a-price').classList.toggle('err', !price);
+
+  if (!title) { toast('Zadaj názov ponuky.', true); g('a-title').focus(); return; }
+  if (!price) { toast('Zadaj cenu.', true); g('a-price').focus(); return; }
+  if (!S.user) { toast('Nie si prihlásený.', true); return; }
+
+  const btn = g('submit-svc-btn');
+  if (btn) btn.disabled = true;
+  showLoad('Zverejňujem ponuku…');
+
+  try {
+    const hasDeposit = g('a-has-dep').checked;
+    const dep = hasDeposit ? (parseInt(g('a-dep').value) || 0) : 0;
+    const incognito = g('a-incognito').checked;
+
+    const data = {
+      title,
+      category,
+      price,
+      duration:     g('a-dur').value.trim() || null,
+      city:         g('a-city').value.trim() || S.profile?.city || 'Žilina',
+      address:      g('a-addr').value.trim() || null,
+      phone:        g('a-phone').value.trim() || null,
+      description:  g('a-desc').value.trim() || null,
+      depositAmount: dep,
+      incognito,
+      providerId:   S.user.uid,
+      providerName: S.user.displayName,
+      providerPhoto: S.user.photoURL || null,
+      active:       true,
+      rating:       0,
+      ratingCount:  0,
+      createdAt:    TS(),
+    };
+
+    // Odstráň null hodnoty
+    Object.keys(data).forEach(k => { if (data[k] === null) delete data[k]; });
+
+    const ref = await db.collection('services').add(data);
+    console.log('Service created:', ref.id);
+
+    // Reset formulára
+    ['a-title','a-price','a-dur','a-city','a-addr','a-phone','a-desc','a-dep']
+      .forEach(id => { const el = g(id); if (el) { el.value = ''; el.classList.remove('err'); } });
+    if (g('a-has-dep'))   { g('a-has-dep').checked   = false; g('dep-wrap').style.display = 'none'; }
+    if (g('a-incognito')) { g('a-incognito').checked  = false; }
+
+    await loadAllJobs();
+    hideLoad();
+    toast('Ponuka zverejnená! 🐝');
+    goTo('dashboard');
+    loadDash();
+  } catch (e) {
+    hideLoad();
+    toast('Chyba pri ukladaní: ' + e.message, true);
+    console.error('submitService error:', e);
+  }
+  if (btn) btn.disabled = false;
+};
+
+/* ============================================================
+   PWA
+   ============================================================ */
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
